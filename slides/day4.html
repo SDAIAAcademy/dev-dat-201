@@ -1,158 +1,449 @@
-<section class="slide title" id="title" data-auto="title">
-  <aside class="notes">REPLACE: welcome; introduce yourself; one question to the room that calibrates the pace; the rhythm of the day</aside>
+<!-- ======================= OPENING (counts to session 1) ======================= -->
+<section class="slide title" id="title" data-auto="title" data-minutes="2">
+  <aside class="notes"><p>Day 4 makes the pipeline run on its own, publish to an open table format and survive failure; it ends with an erasure request and the capstone brief. Lab 4.3 is graded.</p></aside>
 </section>
 
-<section class="slide" id="agenda" data-auto="agenda"></section>
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1"></section>
 
-<!-- Session 1 -->
+<section class="slide" id="check-review-day3" data-lo="LO5" data-label="Review" data-minutes="3">
+  <div class="kicker">Review of Day 3</div>
+  <h2>Which change can ship under contract version 1?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5">
+    <p class="lead">The stock-on-hand contract (1.0.0) promises <code>stock_date</code> DATE, <code>item_code</code> VARCHAR and <code>units</code> INTEGER.</p>
+    <div class="opts">
+      <div class="opt" data-why="A rename removes the promised column; every reader of item_code breaks">Rename item_code to sku</div>
+      <div class="opt" data-ok>Add a column reorder_level</div>
+      <div class="opt" data-why="A new type changes comparisons and sums for every reader">Make units DECIMAL(12,3)</div>
+      <div class="opt" data-why="Readers filtering by date would compare text with dates">Store stock_date as text 'YYYY-MM-DD'</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> An added column changes nothing a reader already uses: a minor version.</div>
+  </div>
+  <aside class="notes"><p>Answer: add a column. Everything else needs a new major version, served beside the old one for a while.</p></aside>
+</section>
 
-<section class="slide section" id="s1" data-auto="section" data-session="1"></section>
+<!-- ======================= SESSION 1 ======================= -->
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1"></section>
 
-<section class="slide" id="s1-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="why-orchestrate" data-lo="LO6" data-label="Orchestration" data-minutes="3">
+  <div class="kicker">Beyond a timetable</div>
+  <h2>An orchestrator knows what depends on what, what ran and what failed</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-coral"><h4>A clock alone</h4><p class="small mb0">Runs each script at a time. Does not know that the mart needs the sources first, or that last night's run failed half-way.</p></div>
+    <div class="card c-teal"><h4>An orchestrator</h4><p class="small mb0">Runs steps in dependency order, records every run and its outputs, retries, and backfills the parts that need it.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>The labs use Dagster because it models data assets directly and runs in-process in a notebook. The ideas carry to other orchestrators. Sources: Dagster documentation, assets.</p></aside>
 </section>
 
-<section class="slide" id="s1-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="assets" data-lo="LO6" data-label="Assets" data-minutes="4">
+  <div class="kicker">Software-defined assets</div>
+  <h2>Declare the tables you want; dependencies follow from what each one reads</h2>
+  <pre class="code s" data-file="python · the stock pipeline, a parallel example"><code class="language-python">import dagster as dg
+
+@dg.asset
+def stock_movements() -&gt; None: ...            # load the warehouse files
+
+@dg.asset(deps=[stock_movements])
+def stock_on_hand_daily() -&gt; None: ...        # rebuild the daily table
+
+dg.materialize([stock_movements, stock_on_hand_daily])</code></pre>
+  <aside class="notes"><p>An asset is a table (or file) and the function that produces it. The orchestrator stores each materialisation with its metadata: row counts, fingerprints, versions. That record is what later decisions read.</p></aside>
+</section>
+
+<section class="slide" id="partitions" data-lo="LO6" data-label="Partitions" data-minutes="4">
+  <div class="kicker">Partitions</div>
+  <h2>One asset, one partition per period, each materialised on its own</h2>
+  <pre class="code s" data-file="python"><code class="language-python">weeks = dg.StaticPartitionsDefinition(["2025-W01", "2025-W02", "2025-W03"])
+
+@dg.asset(partitions_def=weeks)
+def stock_on_hand_weekly(context) -&gt; None:
+    week = context.partition_key      # replace this week only
+    ...</code></pre>
+  <ul class="bullets small">
+    <li>Partition by the business date, so a late record lands in the period it belongs to.</li>
+    <li>Each partition is replaced as a whole, so re-running one is safe.</li>
+  </ul>
+  <aside class="notes"><p>Time-window partitions (daily, weekly, monthly) exist too; static ones keep the example short. Day 1's partitioned files and these partitions are the same idea at two levels.</p></aside>
+</section>
+
+<section class="slide" id="retries" data-lo="LO6" data-label="Retries" data-minutes="3">
+  <div class="kicker">Retries</div>
+  <h2>A retry is only safe when the step is idempotent</h2>
+  <pre class="code s" data-file="python"><code class="language-python">@dg.asset(retry_policy=dg.RetryPolicy(max_retries=2, delay=30))
+def stock_movements() -&gt; None: ...</code></pre>
+  <ul class="bullets small">
+    <li>Transient faults (a dropped connection, a busy API) pass on the second try.</li>
+    <li>A step that appends on every attempt turns each retry into duplicates.</li>
+  </ul>
+  <aside class="notes"><p>Retries hide transient faults; they do not fix wrong code. Put a limit and a delay on them, and watch for steps that retry every night.</p></aside>
+</section>
+
+<section class="slide" id="backfill" data-lo="LO6" data-label="Backfills" data-minutes="3">
+  <div class="kicker">Backfills</div>
+  <h2>Re-run the partitions whose inputs changed, not the whole history</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-navy"><b>Record</b>a fingerprint of each partition's input at materialisation</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Compare</b>with the input now</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Backfill</b>the partitions that differ</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>A fingerprint is a hash of exactly what the partition is computed from. Times of last runs say nothing about whether data changed. The lab computes and compares them itself.</p></aside>
 </section>
 
-<section class="slide lab" id="lab-4-1" data-auto="lab" data-lab="4.1">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+<section class="slide" id="data-aware" data-lo="LO6" data-label="Data-aware" data-minutes="3">
+  <div class="kicker">Data-aware scheduling</div>
+  <h2>Run when the inputs change, not only when the clock says</h2>
+  <ul class="bullets">
+    <li><b>Sensors</b> watch something outside (a new file, a source's watermark) and start a run.</li>
+    <li><b>Automation conditions</b> materialise an asset when its upstream assets were updated.</li>
+    <li>A schedule remains as the safety net: the latest time a run must have happened.</li>
+  </ul>
+  <aside class="notes"><p>The trading company's weekly extract arriving on a different day each week is the classic case for a sensor. Sources: Dagster documentation, sensors and declarative automation.</p></aside>
 </section>
 
-<!-- Session 2 -->
+<section class="slide" id="check-backfill" data-lo="LO6" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What should the backfill run?</h2>
+  <div class="quiz" data-type="single" data-lo="LO6">
+    <p class="lead">The weekly stock asset has partitions W01 to W12. A corrected count for W03 arrived today, in today's file. Fingerprints: W03 differs from its last materialisation, all others match.</p>
+    <div class="opts">
+      <div class="opt" data-why="Re-runs eleven partitions whose inputs did not change">All twelve weeks, to be safe</div>
+      <div class="opt" data-why="Puts the correction in the week it arrived, not the week it belongs to">This week's partition, W12</div>
+      <div class="opt" data-why="Partitions after W03 did not change: each week's stock is computed from its own movements">W03 and every week after it</div>
+      <div class="opt" data-ok>W03 only</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The fingerprint says exactly which partition's input changed, and partitions follow the business date.</div>
+  </div>
+  <aside class="notes"><p>Answer: W03 only. If stock on hand were cumulative across weeks, later weeks would depend on W03 too: that is when "and every week after" is right. Ask the room which design they have.</p></aside>
+</section>
 
-<section class="slide section" id="s2" data-auto="section" data-session="2"></section>
+<section class="slide lab" id="lab-4-1" data-auto="lab" data-lab="4.1" data-minutes="30">
+  <aside class="notes"><p>Dagster runs in-process; each lab keeps its run storage in its own work folder. The asset body is the exercise; the decorator is given. In step 4 make sure they compare with the recorded fingerprint, not with a freshly computed one.</p></aside>
+</section>
 
-<section class="slide" id="s2-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<!-- ======================= SESSION 2 ======================= -->
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1"></section>
+
+<section class="slide" id="debrief-4-1" data-lo="LO6" data-label="Debrief 4.1" data-minutes="2">
+  <div class="kicker">Debrief of Lab 4.1</div>
+  <h2>One correction, one month backfilled, two months untouched</h2>
+  <table class="t small">
+    <tr><th>Month</th><th class="num">Materialisations</th><th class="num">Lines after</th></tr>
+    <tr class="hl"><td>2026-01</td><td class="num">2</td><td class="num">3,380</td></tr>
+    <tr><td>2026-02</td><td class="num">1</td><td class="num">3,176</td></tr>
+    <tr><td>2026-03</td><td class="num">1</td><td class="num">3,746</td></tr>
+  </table>
+  <aside class="notes"><p>From the Lab 4.1 solution run: a January line returned in April moved January from 3,381 to 3,380 completed lines; only January's fingerprint changed.</p></aside>
+</section>
+
+<section class="slide" id="files-not-tables" data-lo="LO6" data-label="Files and tables" data-minutes="3">
+  <div class="kicker">The lake's problem</div>
+  <h2>A folder of files has no versions, no schema and no safe concurrent writes</h2>
+  <ul class="bullets">
+    <li>A reader during a write sees half the new files.</li>
+    <li>Nobody can say which files made up yesterday's table.</li>
+    <li>A file with an extra column is just another file.</li>
+  </ul>
+  <aside class="notes"><p>This is why Day 1's lake shape needed a fourth shape. Open table formats (Delta Lake, Apache Iceberg, Apache Hudi) add a transaction log over the files.</p></aside>
+</section>
+
+<section class="slide" id="transaction-log" data-lo="LO6" data-label="The log" data-minutes="4">
+  <div class="kicker">Delta Lake's transaction log</div>
+  <h2>Each commit is a numbered JSON file listing files added and removed</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
+    <pre class="code s" data-file="stock/_delta_log/"><code class="language-bash">00000000000000000000.json   add part-a.parquet
+00000000000000000001.json   add part-b.parquet
+00000000000000000002.json   remove part-a, part-b
+                            add part-c.parquet</code></pre>
+    <ul class="bullets small">
+      <li>Version <i>n</i> = replay commits 0 to <i>n</i>: the files added and not yet removed.</li>
+      <li>A commit appears whole or not at all, so readers never see half a write.</li>
+      <li>The log also holds the schema and per-file statistics.</li>
     </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>Participants replay this log by hand in Lab 4.3 and read the table with a second engine that way. Sources: Delta Lake protocol (delta-io/delta, PROTOCOL.md).</p></aside>
 </section>
 
-<section class="slide" id="s2-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="schema-evolution" data-lo="LO6" data-label="Schema evolution" data-minutes="3">
+  <div class="kicker">Schema evolution</div>
+  <h2>The table's schema grows by a commit; old files are never rewritten</h2>
+  <p class="lead">A write with a new column is refused unless the writer allows the schema to merge. After that, rows from older files read the new column as NULL, which is true: they never had it.</p>
+  <aside class="notes"><p>Day 2's drift policy again, now enforced by the table itself. Removing or retyping a column is a different, rarer operation and breaks readers, as the contract on Day 3 showed.</p></aside>
+</section>
+
+<section class="slide" id="time-travel" data-lo="LO6" data-label="Time travel" data-minutes="3">
+  <div class="kicker">Time travel</div>
+  <h2>Any version whose files still exist can be read again</h2>
+  <pre class="code s" data-file="python · stock table"><code class="language-python">from deltalake import DeltaTable
+DeltaTable("lake/stock").version()                       # latest, for example 12
+DeltaTable("lake/stock", version=3).to_pyarrow_table()   # as it was at version 3</code></pre>
+  <aside class="notes"><p>Used for audits ("what did the report show on the 5th?"), for reproducing a model run, and for rolling back a bad write. It is also why erasure needs more than a DELETE: Session 4.</p></aside>
+</section>
+
+<section class="slide" id="compaction" data-lo="LO6" data-label="Compaction" data-minutes="3">
+  <div class="kicker">Small files</div>
+  <h2>Frequent small writes leave many small files; compaction rewrites them into few</h2>
+  <ul class="bullets">
+    <li>Each file costs an open and a footer read; thousands of tiny files are slow.</li>
+    <li>Compaction is a commit: new large files added, small ones removed, rows unchanged.</li>
+    <li>The removed files stay on disk for time travel until a vacuum.</li>
+  </ul>
+  <aside class="notes"><p>The lab writes January and February week by week, then compacts. Ask them to predict the file counts before they run it.</p></aside>
+</section>
+
+<section class="slide" id="vacuum" data-lo="LO6" data-label="Vacuum" data-minutes="3">
+  <div class="kicker">Vacuum and retention</div>
+  <h2>Vacuum deletes files no longer in the table once they are older than the retention</h2>
+  <ul class="bullets">
+    <li>It frees storage, and ends time travel to the versions that needed those files.</li>
+    <li>A retention period (a week by default) protects readers that are still running.</li>
+    <li>Zero retention needs the safety check switched off, on purpose.</li>
+  </ul>
+  <aside class="notes"><p>The Lab 4.2 stretch vacuums a copy with zero retention to show what time travel loses. Lab 4.4 uses the same operation for a reason.</p></aside>
+</section>
+
+<section class="slide" id="check-delta" data-lo="LO6" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Can version 3 still be read?</h2>
+  <div class="quiz" data-type="single" data-lo="LO6">
+    <p class="lead">The stock table is at version 12. Version 10 was a compaction. Nobody has vacuumed. An auditor asks for the table as it was at version 3.</p>
+    <div class="opts">
+      <div class="opt" data-ok>Yes: its files are marked removed in the log but are still on disk</div>
+      <div class="opt" data-why="Compaction marks files removed in a new commit; it deletes nothing">No: compaction deleted the old files</div>
+      <div class="opt" data-why="The log replays any version; versions are not limited to the last few">No: only the latest version is kept</div>
+      <div class="opt" data-why="Time travel needs no backup while the files exist">Only from a backup of the folder</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Removing a file from a version is a log entry; only vacuum deletes files from disk.</div>
+  </div>
+  <aside class="notes"><p>Answer: yes. Follow-up: what would make it impossible? A vacuum after the retention period.</p></aside>
+</section>
+
+<section class="slide lab" id="lab-4-2" data-auto="lab" data-lab="4.2" data-minutes="30">
+  <aside class="notes"><p>The March append fails first on purpose: make sure they read the error. Before step 4 ask them to predict the number of files after compaction.</p></aside>
+</section>
+
+<!-- ======================= SESSION 3 ======================= -->
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1"></section>
+
+<section class="slide" id="debrief-4-2" data-lo="LO6" data-label="Debrief 4.2" data-minutes="2">
+  <div class="kicker">Debrief of Lab 4.2</div>
+  <h2>Eleven commits, eleven files compacted to three, version 0 still readable</h2>
+  <ul class="bullets">
+    <li>Nine weekly appends, one append with a new column, one compaction.</li>
+    <li>January rows in the latest version have no channel: their files never had one.</li>
+    <li>On a vacuumed copy, version 0 could no longer be read.</li>
+  </ul>
+  <aside class="notes"><p>From the Lab 4.2 solution run. File counts depend on how weeks fall across months, so a participant's numbers may differ if they grouped by another week start.</p></aside>
+</section>
+
+<section class="slide" id="catalogues" data-lo="LO6" data-label="Catalogues" data-minutes="4">
+  <div class="kicker">Catalogues</div>
+  <h2>A catalogue gives tables names, owners and permissions across engines</h2>
+  <table class="t small">
+    <tr><th>Without a catalogue</th><th>With one</th></tr>
+    <tr><td>Readers need the folder's address</td><td>Readers ask for <code>finance.fct_order_line</code></td></tr>
+    <tr><td>Each engine has its own permissions, or none</td><td>One place grants and revokes access</td></tr>
+    <tr><td>Nobody knows which tables exist</td><td>Tables are listed with owners and descriptions</td></tr>
+  </table>
+  <aside class="notes"><p>Catalogue services exist for every open table format; this course does not run one, and Lab 4.3 reads the table by its folder and log. Say so plainly. Day 3's contract and classification are what a catalogue would display beside the table.</p></aside>
+</section>
+
+<section class="slide" id="multi-engine" data-lo="LO6" data-label="Several engines" data-minutes="3">
+  <div class="kicker">One copy, several engines</div>
+  <h2>Any engine that reads the log reads the same snapshot</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-navy"><b>Writer</b>The pipeline commits version <i>n</i></div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Log</b>Lists version <i>n</i>'s files</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Readers</b>SQL engine, data frames, a notebook: the same rows</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>No copy per tool, no export step. The proof in Lab 4.3 is a fingerprint computed by a second engine that equals the warehouse's.</p></aside>
 </section>
 
-<section class="slide lab" id="lab-4-2" data-auto="lab" data-lab="4.2">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+<section class="slide" id="mid-run-failure" data-lo="LO6" data-label="Failure" data-minutes="3">
+  <div class="kicker">Failure in the middle</div>
+  <h2>A run that stops half-way leaves some outputs new and some old</h2>
+  <p class="lead">The stock pipeline publishes week by week. A dropped connection after week 2 leaves week 1 new and weeks 2 and 3 from the night before. Readers see a mixture until something repairs it.</p>
+  <aside class="notes"><p>Do not describe the lab's own failure point; it is injected in the lab.</p></aside>
 </section>
 
-<!-- Session 3 -->
+<section class="slide" id="recover-by-rerun" data-lo="LO6" data-label="Recover" data-minutes="3">
+  <div class="kicker">Recovery</div>
+  <h2>When every step is idempotent, recovery is running it again</h2>
+  <ul class="bullets">
+    <li>Sources rebuilt from the raw files, models rebuilt by dbt, each partition replaced whole.</li>
+    <li>No cleanup script, no manual delete, no "which rows did the failed run write?"</li>
+    <li>The run history keeps the failure on record beside the success.</li>
+  </ul>
+  <aside class="notes"><p>This is the payoff of Day 2: a load that can run twice makes a pipeline that recovers by re-running.</p></aside>
+</section>
 
-<section class="slide section" id="s3" data-auto="section" data-session="3"></section>
+<section class="slide" id="prove-identity" data-lo="LO6" data-label="Proof" data-minutes="2">
+  <div class="kicker">Proof, not belief</div>
+  <h2>Compare fingerprints of the recovered table and a clean run</h2>
+  <pre class="code s" data-file="sql"><code class="language-sql">select count(*), sum(units),
+       md5(string_agg(move_id || '|' || units, ',' order by move_id))
+from stock_on_hand_weekly;</code></pre>
+  <aside class="notes"><p>Count, a sum and an ordered hash: equal on both sides means the same rows with the same values.</p></aside>
+</section>
 
-<section class="slide" id="s3-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="retry-or-rerun" data-lo="LO6" data-label="Retry or re-run" data-minutes="2">
+  <div class="kicker">Two tools</div>
+  <h2>A retry absorbs a passing fault inside the run; a re-run repairs after it</h2>
+  <p class="lead">Both rely on the same property. A retry is cheaper and invisible to readers; a re-run is what is left when retries ran out.</p>
+  <aside class="notes"><p>Lab 4.3 does both and reads the step events of each.</p></aside>
+</section>
+
+<section class="slide" id="lab-4-3-brief" data-lo="LO6" data-label="Graded lab" data-minutes="2">
+  <div class="kicker">Lab 4.3, the graded lab</div>
+  <h2>Break the pipeline, recover it, and read the result from a second engine</h2>
+  <ul class="bullets">
+    <li>Evidence: the run history, two equal fingerprints, and a run log without any path of your computer.</li>
+    <li>The graded run is a variant your trainer hands out.</li>
+  </ul>
+  <aside class="notes"><p>Hand out the variant sheet. The full pipeline takes about a minute per run on a laptop.</p></aside>
+</section>
+
+<section class="slide" id="check-recovery" data-lo="LO6" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What proves the recovery worked?</h2>
+  <div class="quiz" data-type="single" data-lo="LO6">
+    <p class="lead">The stock pipeline failed half-way last night and succeeded on a re-run this morning.</p>
+    <div class="opts">
+      <div class="opt" data-why="Success means no step raised an error, not that the table is right">The second run's status is SUCCESS</div>
+      <div class="opt" data-why="Counts match when rows are wrong in value; a sum and a hash are needed too">The row count equals yesterday's</div>
+      <div class="opt" data-ok>The table's fingerprint equals a clean run's on the same inputs</div>
+      <div class="opt" data-why="Time says when it ran, not what it wrote">The table's last commit is after the failure</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Only a comparison of content with a known-good result shows the table is what a clean run would produce.</div>
+  </div>
+  <aside class="notes"><p>Answer: the fingerprint. The status is necessary, not sufficient.</p></aside>
+</section>
+
+<section class="slide lab" id="lab-4-3" data-auto="lab" data-lab="4.3" data-minutes="45">
+  <aside class="notes"><p>Graded. The log replay (step 5) is the longest step: remind them a version is the files added and not yet removed in commits 0 to n. The run log must carry relative paths only; the notebook checks it.</p></aside>
+</section>
+
+<!-- ======================= SESSION 4 ======================= -->
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1"></section>
+
+<section class="slide" id="debrief-4-3" data-lo="LO6" data-label="Debrief 4.3" data-minutes="2">
+  <div class="kicker">Debrief of Lab 4.3</div>
+  <h2>Failure, re-run, retry: the same 10,915 rows every time</h2>
+  <ul class="bullets">
+    <li>Runs: success, failure, success, success (the last with a retry inside it).</li>
+    <li>DuckDB read the snapshot from the log, with the same fingerprint as the warehouse.</li>
+  </ul>
+  <aside class="notes"><p>From the Lab 4.3 solution run. The capstone asks for exactly this evidence for the participant's own pipeline.</p></aside>
+</section>
+
+<section class="slide" id="where-it-survives" data-lo="LO5" data-label="Where data survives" data-minutes="3">
+  <div class="kicker">Built to remember</div>
+  <h2>History and snapshots keep a person's data in places a DELETE does not reach</h2>
+  <ul class="bullets">
+    <li>Type 2 history rows: every version of the record.</li>
+    <li>Tables rebuilt from those rows: dimensions, facts, marts.</li>
+    <li>Every table version that time travel can still read.</li>
+    <li>The raw files the pipeline rebuilds from.</li>
+  </ul>
+  <aside class="notes"><p>The visitor log from Day 2 as the example: a visitor appears in the raw log files, the cleaned visits, the weekly visit counts and every snapshot of them.</p></aside>
+</section>
+
+<section class="slide" id="destruction" data-lo="LO5" data-label="Destruction" data-minutes="3">
+  <div class="kicker">What the law asks</div>
+  <h2>Destruction makes data unreadable and irretrievable, or the person unidentifiable</h2>
+  <ul class="bullets">
+    <li>PDPL Article 1 defines destruction in those terms.</li>
+    <li>Article 4 gives the data subject the right to request destruction, in the cases it sets out.</li>
+    <li>Articles 11 and 18 require destruction when the data is no longer needed for its purpose.</li>
+  </ul>
+  <div class="callout note mt"><b>The company's own procedure.</b> How a request is carried out in a pipeline is the company's rule, approved by its data protection officer.</div>
+  <aside class="notes"><p>Quoted from the English text of the PDPL read for this course. NDMO's personal data protection standards list the right to erasure among data subject rights (PDP.4.2). The procedure in Lab 4.4 is this course's, labelled as such.</p></aside>
+</section>
+
+<section class="slide" id="delete-then-vacuum" data-lo="LO6" data-label="Delete and vacuum" data-minutes="3">
+  <div class="kicker">In a table format</div>
+  <h2>Delete makes a new version without the rows; vacuum removes the old files</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Delete</b>New version: the person's rows gone</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>Time travel</b>Old versions still return them</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Vacuum</b>Old files deleted; old versions unreadable</div>
+  </div>
+  <aside class="notes"><p>Vacuum ends time travel for everyone, so it is a decision with an owner. Do not say what else the lab finds; let them discover it.</p></aside>
+</section>
+
+<section class="slide" id="erasure-record" data-lo="LO5" data-label="The record" data-minutes="2">
+  <div class="kicker">Proving it was done</div>
+  <h2>Record the erasure without recording the person</h2>
+  <p class="lead">A request reference, the date, who approved and who carried it out, the places processed with row counts, the table versions removed, and what remains to do. No code, no pseudonym, no key.</p>
+  <aside class="notes"><p>The link from the reference to the person lives in the privacy team's own system, with the approval. The record in the pipeline only proves the work.</p></aside>
+</section>
+
+<section class="slide" id="check-erasure" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Is the visitor erased?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5">
+    <p class="lead">A visitor asked for destruction. The team deleted their rows from the visits table (a Delta table) and from the visit-count mart. Nothing else was done.</p>
+    <div class="opts">
+      <div class="opt" data-why="The latest version is clean, but older versions still return the rows">Yes: the latest versions hold no rows of theirs</div>
+      <div class="opt" data-ok>No: time travel still returns them until the old files are vacuumed</div>
+      <div class="opt" data-why="Deleting the visits outright is not required; unlinking the person is">No: every visit they made must also be removed from the counts</div>
+      <div class="opt" data-why="A record is required, but it is not what makes the data irretrievable">Yes, once an erasure record is written</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Older versions still reference files that hold the rows; they are readable until vacuum removes those files.</div>
+  </div>
+  <aside class="notes"><p>Answer: not yet. Ask what else could still hold the visitor: the raw files and any history rows.</p></aside>
+</section>
+
+<section class="slide lab" id="lab-4-4" data-auto="lab" data-lab="4.4" data-minutes="30">
+  <aside class="notes"><p>The customer is found by the keyed pseudonym; the code never appears in the warehouse. Watch for participants deleting the order lines themselves; the request is about the person, not the company's sales. The last cell's number (log statistics) is a discussion point.</p></aside>
+</section>
+
+<section class="slide" id="debrief-4-4" data-lo="LO5" data-label="Debrief 4.4" data-minutes="2">
+  <div class="kicker">Debrief of Lab 4.4</div>
+  <h2>Gone from every table and version, but not yet from the raw files or the log</h2>
+  <ul class="bullets">
+    <li>The nightly rebuild from the raw customer file brought the customer back.</li>
+    <li>Two log files still held a version key in their file statistics.</li>
+    <li>Both belong in the procedure the data protection officer approves.</li>
+  </ul>
+  <aside class="notes"><p>From the Lab 4.4 solution run. The capstone README must say how erasure reaches the raw zone: rewrite the raw files, or a suppression list every rebuild applies.</p></aside>
+</section>
+
+<section class="slide" id="capstone-brief" data-label="Capstone" data-minutes="3">
+  <div class="kicker">Capstone</div>
+  <h2>A new quarter, your own pipeline, re-run by the assessor from a clean checkout</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
+    <ul class="bullets small">
+      <li>Starter data in <code>labs/capstone/</code>: a new quarter with its own planted problems.</li>
+      <li>Any AI tool is allowed; you review and defend what it wrote.</li>
+      <li>Submission: a public GitHub repository, one per participant.</li>
     </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
-  </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
-</section>
-
-<section class="slide" id="s3-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
-  </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
-</section>
-
-<section class="slide lab" id="lab-4-3" data-auto="lab" data-lab="4.3">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
-</section>
-
-<!-- Session 4 -->
-
-<section class="slide section" id="s4" data-auto="section" data-session="4"></section>
-
-<section class="slide" id="s4-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
-  <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
+    <ul class="bullets small">
+      <li>Defence: 5 minutes of talk, 5 of questions, with a live repair of a failure the assessor injects.</li>
+      <li>The rubric is on the course page.</li>
     </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>Walk through the rubric on the course page. Self-study tonight: plan the capstone (60 minutes) and start the tracked build. Remind them that run times in the README say the machine.</p></aside>
 </section>
 
-<section class="slide" id="s4-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
-  </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
-</section>
-
-<section class="slide lab" id="lab-4-4" data-auto="lab" data-lab="4.4">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
-</section>
-
-<section class="slide" id="wrap-up">
+<section class="slide" id="wrap-up" data-minutes="2">
   <div class="kicker">Day 4 · wrap-up</div>
   <h2>Three things to keep</h2>
   <div class="cols cols-3">
-    <div class="card c-teal"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-coral"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-purple"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
+    <div class="card c-teal"><h4>Recover by re-running</h4><p class="small mb0">Idempotent steps turn failures into re-runs, proved by fingerprints.</p></div>
+    <div class="card c-coral"><h4>Tables, not folders</h4><p class="small mb0">A log of commits gives versions, schemas and readers that agree.</p></div>
+    <div class="card c-purple"><h4>History has a cost</h4><p class="small mb0">Erasure reaches history, snapshots and raw files, by procedure.</p></div>
   </div>
+  <aside class="notes"><p>Ask each participant for the one thing they will do first in the capstone.</p></aside>
 </section>
 
-<section class="slide dark" id="next" data-label="Next">
+<section class="slide dark" id="next" data-label="Next" data-minutes="1">
   <div class="kicker">Next</div>
-  <h2>Capstone: Capstone project presentations</h2>
-  <p class="lead">REPLACE: what participants prepare before then; unfinished labs can be finished at home</p>
-  <aside class="notes">REPLACE: accounts, installs or reading participants need before the next unit</aside>
+  <h2>Capstone: the margin mart, re-run and defended</h2>
+  <p class="lead">Build it, run it twice, break it, defend it.</p>
+  <aside class="notes"><p>The capstone day starts with a short opening and preparation time, then the defences.</p></aside>
 </section>

@@ -520,7 +520,7 @@
                 "minutes": 9
               },
               {
-                "text": "Build development, then production, then rebuild only what changed",
+                "text": "Build in development, then production, then only what changed",
                 "minutes": 8
               },
               {
@@ -528,7 +528,7 @@
                 "minutes": 5
               }
             ],
-            "stretch": "Add a check that warns when a month's margin moves by more than 5 percent between two builds, and say why it should warn rather than fail.",
+            "stretch": "Warn when a month's margin moves by more than 5 percent between two builds, and say why a warning and not a failure.",
             "href": "D3_2.ipynb"
           }
         },
@@ -732,35 +732,35 @@
           "lab": {
             "id": "4.3",
             "title": "Orchestrate, fail, retry and read from a second engine",
-            "summary": "Entry lab, graded: run the pipeline as Dagster assets, inject a failure in the middle of publishing, recover by re-running, absorb the same failure with a retry policy, and read the Delta snapshot from DuckDB through the table's log.",
+            "summary": "Entry lab, graded: run the pipeline as assets, fail it mid-publish, recover by re-running, retry inside one run, and read the Delta snapshot from DuckDB through the log.",
             "minutes": 45,
             "steps": [
               {
-                "text": "Run the pipeline once and take the table's fingerprint",
+                "text": "Run once and take the table's fingerprint",
                 "minutes": 8
               },
               {
-                "text": "Inject a failure while February is published and read the run history",
+                "text": "Fail it while February is published; read the history",
                 "minutes": 6
               },
               {
-                "text": "Re-run and prove the table is identical to the clean run",
+                "text": "Re-run and prove the table equals the clean run",
                 "minutes": 8
               },
               {
-                "text": "Let a retry policy absorb the same failure inside one run",
+                "text": "Absorb the same failure with a retry policy",
                 "minutes": 5
               },
               {
-                "text": "Replay the Delta log and read a snapshot with DuckDB",
+                "text": "Replay the Delta log; read a snapshot with DuckDB",
                 "minutes": 14
               },
               {
-                "text": "Write the run log you would hand to the assessor",
+                "text": "Write the run log for the assessor",
                 "minutes": 4
               }
             ],
-            "stretch": "Compact the table, then show that the second engine still reads the same figures at the new version and at the old one.",
+            "stretch": "Compact the table; the second engine still reads the same figures at both versions.",
             "href": "D4_3.ipynb"
           }
         },

@@ -1,93 +1,150 @@
 <section class="slide title" id="title" data-auto="title">
-  <aside class="notes">Today is theirs: keep your own talking to the opening and the closing. Confirm the running order and the demo setup (screen sharing, accounts, a recorded backup) first.</aside>
+  <aside class="notes"><p>Today belongs to the participants: keep your own talking to the opening and the closing. Before the room fills, confirm three things: every repository address has arrived, your re-runs from a clean clone are done and scored against the key in the trainer pack, and the screen shows a participant's terminal clearly.</p></aside>
 </section>
 
 <section class="slide" id="agenda" data-label="Agenda">
-  <div class="kicker">Capstone</div>
-  <h2>How the presentations run</h2>
+  <div class="kicker">Capstone day</div>
+  <h2>How the day runs</h2>
   <div class="agenda">
-    <div class="item now"><div><b>Expectations and final prep</b><small>the rubric, a last rehearsal, then the first presentations</small></div></div>
-    <div class="item"><div><b>Presentations</b><small>each one timed, with questions after it</small></div></div>
-    <div class="item"><div><b>Review and closing</b><small>peer feedback, the trainer's review, what next</small></div></div>
+    <div class="item now"><div><b>Opening and final preparation</b><small>the rubric, the rules, a rehearsal of the repair</small></div></div>
+    <div class="item"><div><b>Sixteen defences</b><small>five minutes of talk, five of questions with a live repair</small></div></div>
+    <div class="item"><div><b>Review and the follow-up task</b><small>what the re-runs showed, then the tracked task</small></div></div>
   </div>
+  <aside class="notes"><p>Minutes for the day: opening 15, preparation 45, sixteen defences of ten minutes with two-minute changeovers 192, review 28, follow-up brief 20; 300 in all. With fewer participants, finish early rather than lengthen the defences.</p></aside>
+</section>
+
+<section class="slide" id="the-quarter" data-label="What you hand in" data-lo="LO6">
+  <div class="kicker">What the assessor already ran</div>
+  <h2>The second quarter, rebuilt from a clean clone</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-teal"><h4>1 · One command</h4><p class="small mb0">Raw files to the margin mart, twelve rows: three months by four branches.</p></div>
+    <div class="card c-cyan"><h4>2 · Run twice</h4><p class="small mb0">The second run changes nothing; the run log shows it.</p></div>
+    <div class="card c-coral"><h4>3 · Tests and contract</h4><p class="small mb0">The grain tested, every field classified, the contract in the build.</p></div>
+    <div class="card c-purple"><h4>4 · Assets and a table</h4><p class="small mb0">A failed run, a clean re-run, a second engine reading the table's log.</p></div>
+    <div class="card c-amber"><h4>5 · The erasure</h4><p class="small mb0">Carried through history and snapshots, with a record that names nobody.</p></div>
+    <div class="card c-navy"><h4>6 · The README</h4><p class="small mb0">Command, figures, machine, and which code an agent wrote.</p></div>
+  </div>
+  <aside class="notes"><p>The brief is labs/capstone/BRIEF.md. You re-ran every repository before today, from a clean clone on your own machine, and compared the mart with the key. Do not tell a participant their score before the defence; tell them only whether the re-run built, so nobody is surprised in front of the room.</p></aside>
 </section>
 
 <section class="slide" id="rubric" data-label="The rubric">
-  <div class="kicker">How presentations are scored</div>
+  <div class="kicker">How the capstone is scored</div>
   <h2>The rubric</h2>
   <div class="bars">
-    <div class="row"><span>REPLACE: rubric criterion 1 and its weight (the weights add up to 100)</span><div class="bar c-teal" style="--w:100%"></div><span class="val">25%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 2 and its weight (the weights add up to 100)</span><div class="bar c-cyan" style="--w:100%"></div><span class="val">25%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 3 and its weight (the weights add up to 100)</span><div class="bar c-coral" style="--w:80%"></div><span class="val">20%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 4 and its weight (the weights add up to 100)</span><div class="bar c-purple" style="--w:80%"></div><span class="val">20%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 5 and its weight (the weights add up to 100)</span><div class="bar c-amber" style="--w:40%"></div><span class="val">10%</span></div>
+    <div class="row"><span>Mart correct from a clean checkout</span><div class="bar c-teal" style="--w:100%"></div><span class="val">25%</span></div>
+    <div class="row"><span>Idempotent ingestion, type 2 history</span><div class="bar c-cyan" style="--w:80%"></div><span class="val">20%</span></div>
+    <div class="row"><span>Tests, lineage, contract enforced</span><div class="bar c-coral" style="--w:80%"></div><span class="val">20%</span></div>
+    <div class="row"><span>Recovery and a second engine</span><div class="bar c-purple" style="--w:80%"></div><span class="val">20%</span></div>
+    <div class="row"><span>Defence and live repair</span><div class="bar c-amber" style="--w:60%"></div><span class="val">15%</span></div>
   </div>
-  <div class="callout tip mt"><b>Show results from at least two measured runs.</b> A claim without a number is a plan, not a result.</div>
-  <aside class="notes">Walk through each criterion with one example of what full marks look like.</aside>
+  <div class="callout tip mt"><b>Every figure comes from a run.</b> Say which command produced it and on which machine.</div>
+  <aside class="notes"><p>Each defect is marked once, where its cause lies: a wrong cost rule costs marks under the mart, not again under the tests. How the course is assessed as a whole: the supervised AI-off check 20%, the graded labs 30%, this capstone with its defence 50%. A pass is 70% overall and at least 60% on both the check and the capstone.</p></aside>
+</section>
+
+<section class="slide" id="rules" data-label="Rules">
+  <div class="kicker">Three rules for today</div>
+  <h2>Your pipeline, your runs, your explanation</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-teal"><h4>AI-full, defended</h4><p class="small mb0">Agents may have written any of it. You explain every line the assessor points at.</p></div>
+    <div class="card c-coral"><h4>No secrets in the repository</h4><p class="small mb0">The pseudonym key lives outside it. A committed key is a finding, even if deleted later.</p></div>
+    <div class="card c-purple"><h4>Repair, then prove it</h4><p class="small mb0">After the repair, show the result equals a clean run: counts and the fingerprint.</p></div>
+  </div>
+  <aside class="notes"><p>The AI policy is the catalog entry's: AI-full in the capstone, where the participant reviews and defends any agent-written code. Authenticity rests on the assessor's re-run, the commit history and the run logs, and on the live repair. In the questions, point at one file the README says an agent wrote and ask what was wrong with its first version.</p></aside>
 </section>
 
 <section class="slide" id="format" data-label="Format">
   <div class="kicker">Format</div>
-  <h2>10 minutes for each presentation</h2>
+  <h2>Ten minutes for each defence</h2>
   <div class="cols cols-3">
-    <div class="card c-teal"><h4>1 · The problem</h4><p class="small mb0">Who, what, why now. One slide.</p></div>
-    <div class="card c-cyan"><h4>2 · What you built</h4><p class="small mb0">Design, decisions, trade-offs. Then the live demo.</p></div>
-    <div class="card c-coral"><h4>3 · What you measured</h4><p class="small mb0">Baseline, improvement, failures found, what comes next.</p></div>
+    <div class="card c-teal"><h4>1 · The design</h4><p class="small mb0">The grain, one history decision, one cost rule. No slides needed.</p></div>
+    <div class="card c-cyan"><h4>2 · The evidence</h4><p class="small mb0">The run log, the failed run and its re-run, the erasure record.</p></div>
+    <div class="card c-coral"><h4>3 · The repair</h4><p class="small mb0">The assessor breaks one thing; you find it, fix it and re-run.</p></div>
   </div>
-  <div class="callout note mt"><b>Peer feedback.</b> After each talk, everyone writes one strength, one question and one suggestion.</div>
+  <div class="callout note mt"><b>Your terminal, your repository.</b> Have a clean clone open and the one command ready to type.</div>
+  <aside class="notes"><p>Choose the injected failure from the list in the trainer pack's rubric, and vary it between participants so that the repair cannot be rehearsed from a neighbour's. Inject it at the start of the questions, while the participant watches.</p></aside>
 </section>
 
-<section class="slide order" id="running-order" data-label="Running order">
+<section class="slide order" id="running-order" data-label="Running order, first half">
   <div class="kicker">Running order</div>
-  <h2>Who presents when</h2>
+  <h2>Defences 1 to 8</h2>
   <table class="t small">
-    <tr><th>#</th><th>Presenter</th><th>Project</th></tr>
-    <tr><td>1</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>2</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>3</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>4</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>5</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>6</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>7</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>8</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
+    <tr><th>#</th><th>Participant</th><th>Repository</th></tr>
+    <tr><td>1</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>2</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>3</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>4</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>5</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>6</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>7</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>8</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
   </table>
-  <aside class="notes">Type the names in at the start; the fields can be edited live and are not saved, so keep the list in your notes too.</aside>
+  <aside class="notes"><p>Type the names in at the start; the fields are not saved, so keep the list in your notes too. Take a break after the eighth defence.</p></aside>
 </section>
 
-<section class="slide dark" id="final-prep" data-label="Before the first presentation">
-  <div class="kicker">Before the first presentation</div>
-  <h1>Final prep · 20 minutes</h1>
-  <div class="timer" data-minutes="20"></div>
-  <p class="lead">Rehearse once, record a backup, try the demo on this screen.</p>
-  <aside class="notes">Press T to start the timer. Breaks are not slides: press B when the room needs one.</aside>
+<section class="slide order" id="running-order-2" data-label="Running order, second half">
+  <div class="kicker">Running order</div>
+  <h2>Defences 9 to 16</h2>
+  <table class="t small">
+    <tr><th>#</th><th>Participant</th><th>Repository</th></tr>
+    <tr><td>9</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>10</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>11</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>12</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>13</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>14</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>15</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>16</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+  </table>
+  <aside class="notes"><p>Leave the second half's order flexible: a participant whose re-run failed this morning may go last, to fix it during the first half.</p></aside>
 </section>
 
-<section class="slide dark presenting" id="now-presenting" data-label="Now presenting">
-  <div class="kicker center">Now presenting</div>
-  <div class="center"><input placeholder="Presenter · project"></div>
+<section class="slide dark" id="final-prep" data-label="Before the first defence">
+  <div class="kicker">Before the first defence</div>
+  <h1>Final preparation · 45 minutes</h1>
+  <div class="timer" data-minutes="45"></div>
+  <p class="lead">Clone your repository fresh, run the one command, and practise one repair on your own pipeline.</p>
+  <aside class="notes"><p>Press T to start the timer. Walk the room: ask each participant to delete one weekly extract from their own clean clone, run, restore it and run again. A pipeline that cannot survive that will not survive the injected failure.</p></aside>
+</section>
+
+<section class="slide dark presenting" id="now-presenting" data-label="Now defending">
+  <div class="kicker center">Now defending</div>
+  <div class="center"><input placeholder="Participant · repository"></div>
   <div class="timers mt">
-    <div><h3>Talk and demo</h3><div class="timer" data-minutes="10"></div></div>
+    <div><h3>Talk</h3><div class="timer" data-minutes="5"></div></div>
+    <div><h3>Questions and repair</h3><div class="timer" data-minutes="5"></div></div>
   </div>
-  <aside class="notes">Type the presenter's name and press T to start the timer. Reuse this slide for every presenter.</aside>
+  <aside class="notes"><p>Type the participant's name and press T to start the talk timer; start the second timer when you inject the failure. Two questions every time: "where does this figure come from?", expecting a file or a command, and "what did the agent get wrong?". Mark the five defence points on the sheet before the next participant connects. Reuse this slide for every defence.</p></aside>
 </section>
 
 <section class="slide" id="review" data-label="Trainer review">
   <div class="kicker">Trainer review</div>
-  <h2>What the presentations showed</h2>
+  <h2>What the re-runs and defences showed</h2>
   <div class="cols cols-3">
-    <div class="card c-teal"><h4>Strongest patterns</h4><p class="small mb0">What several projects got right.</p></div>
-    <div class="card c-coral"><h4>Common gaps</h4><p class="small mb0">What most projects would fix next.</p></div>
-    <div class="card c-purple"><h4>One surprise</h4><p class="small mb0">Something nobody expected.</p></div>
+    <div class="card c-teal"><h4>Strongest patterns</h4><p class="small mb0">What several pipelines got right.</p></div>
+    <div class="card c-coral"><h4>Common gaps</h4><p class="small mb0">The planted problems most pipelines missed.</p></div>
+    <div class="card c-purple"><h4>One surprise</h4><p class="small mb0">A repair or a design nobody expected.</p></div>
   </div>
-  <aside class="notes">Fill these in from your scoring notes during the last break. Name projects for strengths; keep gaps anonymous.</aside>
+  <aside class="notes"><p>Fill these in from your marking sheet during the last break. Name pipelines for strengths; keep gaps anonymous. The planted problems are listed in the trainer pack: say which ones most pipelines handled, without giving the figures, since the follow-up task reuses the data.</p></aside>
+</section>
+
+<section class="slide" id="follow-up" data-label="The follow-up task">
+  <div class="kicker">The tracked follow-up task · four hours</div>
+  <h2>Run it at work, on a quarter of your own</h2>
+  <ul class="bullets">
+    <li><b>Within four weeks:</b> run the same pipeline pattern on one source from your own work, synthetic or approved</li>
+    <li><b>Hand in:</b> the run log of two runs, the contract, and one page on what broke</li>
+    <li><b>Never:</b> real personal data in a public repository</li>
+  </ul>
+  <aside class="notes"><p>The follow-up task is part of the guided self-study hours (four of the ten). Record who handed in; it is tracked, not graded. Agree with each participant's manager which source they may use before they start.</p></aside>
 </section>
 
 <section class="slide" id="what-next" data-label="After the course">
   <div class="kicker">After the course</div>
   <h2>Keep going</h2>
   <ul class="bullets">
-    <li><b>Your project stays yours:</b> keep it reproducible and add the next improvement you named today</li>
-    <li><b>Next Academy course:</b> REPLACE: the course that follows this one</li>
+    <li><b>Your pipeline stays yours:</b> keep it re-runnable and add the next test you named today</li>
+    <li><b>Log-based capture and streaming:</b> DEV-DAT-203</li>
+    <li><b>Contract versioning and observability:</b> DEV-DAT-204</li>
   </ul>
 </section>
 

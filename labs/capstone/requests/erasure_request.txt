@@ -1,0 +1,3 @@
+Request ER-2026-014, approved by the data protection officer.
+The customer CU-00212 (a sole trader) asks for the destruction of their personal data.
+Carry it out in every table, history and snapshot of the pipeline, and record it without personal data.

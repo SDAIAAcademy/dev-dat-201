@@ -37,7 +37,17 @@
  "lab34_missing_test": "pnmehbhgpppmgndgkpgmkjka",
  "lab34_reconcile": "jjakmdgaoaglffhbojjobejn",
  "lab34_tests": "ofjaclefhchmigifbfmjcmmn",
- "lab43_clean_fingerprint": "imeonephcmbbjhijleafomhb",
+ "lab41_backfill": "fphfhcahnjbmicnllaggbjoi",
+ "lab41_first": "iakajjjchnplnkomapokcaeo",
+ "lab41_stale": "clgabkkmcicemejcigmhcdff",
+ "lab42_compact": "flpjlbaogngjkanbekhbnecd",
+ "lab42_history": "gikilneaaedcckbajcpaopga",
+ "lab42_versions": "ifocdbbdlhddejiebkdaogeh",
+ "lab42_weeks": "opnbaejjcplfdockbfmpmgfg",
+ "lab43_clean_fingerprint": "ijjcjhkpjaddnfdgbnjhodlk",
  "lab43_runs": "dcgepdhfihhpfahmonhhdpib",
- "lab43_snapshot_fingerprint": "imeonephcmbbjhijleafomhb"
+ "lab43_snapshot_fingerprint": "ijjcjhkpjaddnfdgbnjhodlk",
+ "lab44_after_delete": "olmdelkfehiedepdbamlbgeg",
+ "lab44_after_vacuum": "fhhllffpkpkgklhkdicmfmmc",
+ "lab44_where": "igaomiogcmcdekigcbelanel"
 }

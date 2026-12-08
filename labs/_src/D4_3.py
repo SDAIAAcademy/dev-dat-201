@@ -13,13 +13,13 @@
 # and a second engine reads the snapshot from the table's own log, not from the warehouse.
 #
 # **Tasks**
-# - [ ] 1 · Run the pipeline once and take the table's fingerprint (8 min)
-# - [ ] 2 · Inject a failure while February is published and read the run history (6 min)
-# - [ ] 3 · Re-run and prove the table is identical to the clean run (8 min)
-# - [ ] 4 · Let a retry policy absorb the same failure inside one run (5 min)
-# - [ ] 5 · Replay the Delta log and read a snapshot with DuckDB (14 min)
-# - [ ] 6 · Write the run log you would hand to the assessor (4 min)
-# - [ ] ✱ Stretch · Compact the table, then show that the second engine still reads the same figures at the new version and at the old one
+# - [ ] 1 · Run once and take the table's fingerprint (8 min)
+# - [ ] 2 · Fail it while February is published; read the history (6 min)
+# - [ ] 3 · Re-run and prove the table equals the clean run (8 min)
+# - [ ] 4 · Absorb the same failure with a retry policy (5 min)
+# - [ ] 5 · Replay the Delta log; read a snapshot with DuckDB (14 min)
+# - [ ] 6 · Write the run log for the assessor (4 min)
+# - [ ] ✱ Stretch · Compact the table; the second engine still reads the same figures at both versions
 
 # %%
 import os, sys, subprocess
@@ -230,7 +230,8 @@ log = {
 }
 (W / "run_log.json").write_text(json.dumps(log, indent=1), encoding="utf-8")
 print(json.dumps(log, indent=1))
-mde.check("lab43_runs", log["runs"])
+if done_fp and done_replay:
+    mde.check("lab43_runs", log["runs"])
 
 # %% [markdown]
 # ## Check yourself

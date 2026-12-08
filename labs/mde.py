@@ -32,6 +32,11 @@ for _stream in (__import__("sys").stdout, __import__("sys").stderr):
     except Exception:
         pass
 
+import warnings
+
+# deltalake announces a future change of its default reader on every read; the labs pin the version
+warnings.filterwarnings("ignore", message="The pyarrow engine of to_pyarrow_table")
+
 LABS = Path(__file__).resolve().parent
 DATA = LABS / "data"
 RAW = DATA / "raw"

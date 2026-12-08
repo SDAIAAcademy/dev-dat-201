@@ -3,24 +3,24 @@
   "version": 1,
   "questions": [
     {
-      "id": "q-example-1",
+      "id": "q-platform-gps",
       "type": "single",
-      "prompt": "REPLACE: a practice question on LO1, as a short scenario",
+      "prompt": "The fleet team keeps the GPS trace of every delivery van as raw files, about 3 GB a week, kept untouched for a year so that a route model can be retrained. Nobody queries them with SQL yet. Which platform shape fits these files today?",
       "options": [
-        "REPLACE: a wrong option that a common misconception makes tempting",
-        "REPLACE: the right answer",
-        "REPLACE: a wrong option that a common misconception makes tempting",
-        "REPLACE: a wrong option that a common misconception makes tempting"
+        "The transactional database, because the vans write to it all day long",
+        "The warehouse, loaded into a typed table so that analysts can query it later",
+        "A lake: the files kept as delivered in object storage, read when needed",
+        "A lakehouse table with snapshots, so that every weekly file becomes a new version"
       ],
       "correct": [
-        1
+        2
       ],
-      "explanation": "REPLACE: why the right answer is right, in one sentence",
+      "explanation": "Raw files kept as delivered, with no SQL consumer yet, are what a lake holds; typing them into a warehouse or a table format is work no consumer needs yet.",
       "misconceptions": [
-        "REPLACE: the misconception behind this option",
+        "Treats a stream of device writes as transactional work, though nothing is updated or checked in a transaction",
+        "Loads data into a warehouse before anyone needs it as tables, paying for typing and storage up front",
         "",
-        "REPLACE: the misconception behind this option",
-        "REPLACE: the misconception behind this option"
+        "Adds table versions where nobody needs snapshots or SQL over the files yet"
       ],
       "lo": [
         "LO1"
@@ -29,140 +29,674 @@
       "session": 1,
       "level": "apply",
       "pool": "practice",
-      "weight": 1
+      "timer": 90
     },
     {
-      "id": "q-example-2",
-      "type": "tf",
-      "prompt": "REPLACE: a statement on LO2 that is true",
+      "id": "q-platform-tickets",
+      "type": "single",
+      "prompt": "The service desk logs repair tickets. Two needs: (a) an agent opens a ticket, changes its status and assigns a technician while the customer is on the phone; (b) the operations lead compares average repair time by branch and month over three years. Where does each run?",
       "options": [
-        "True",
-        "False"
+        "(a) on the transactional system; (b) on the warehouse, loaded from it",
+        "Both on the transactional system, since the tickets already live there",
+        "Both on the warehouse, refreshed every minute so that agents see their own changes",
+        "(a) on the warehouse; (b) on the lake, where the whole history is kept for audit"
       ],
       "correct": [
         0
       ],
-      "explanation": "REPLACE: why the right answer is right, in one sentence",
+      "explanation": "Single-row reads and writes with a person waiting need the transactional system; a three-year comparison by branch and month scans history and belongs on the analytical side, loaded from the source.",
       "misconceptions": [
         "",
-        "REPLACE: the misconception behind this option"
+        "Runs heavy history scans on the system the agents use, slowing every call",
+        "Expects a warehouse to serve single-row updates while someone waits",
+        "Swaps the two: puts the interactive work on the analytical side"
+      ],
+      "lo": [
+        "LO1"
+      ],
+      "day": "day1",
+      "session": 1,
+      "level": "analyze",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-platform-lakehouse",
+      "type": "single",
+      "prompt": "Analysts want three things for the delivery-route tables: query them with SQL and with Python dataframes, read them as they were at last month's close, and keep the files in the company's own object storage. Which platform shape meets all three?",
+      "options": [
+        "A transactional database, with a nightly backup kept for every month end",
+        "A lakehouse: open table files with a log that several engines read",
+        "A lake of CSV files, one folder per month, read by whichever tool analysts prefer",
+        "A warehouse product whose storage format only its own engine can read"
+      ],
+      "correct": [
+        1
+      ],
+      "explanation": "Several engines over the same files, plus reading past versions, is what an open table format's log provides, and the files stay in the company's storage.",
+      "misconceptions": [
+        "Treats backups as time travel, and sends analysts to the system that takes orders",
+        "",
+        "Expects plain files to give consistent past versions without a log",
+        "Overlooks that a closed storage format admits one engine only"
+      ],
+      "lo": [
+        "LO1"
+      ],
+      "day": "day1",
+      "session": 1,
+      "level": "apply",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-single-node",
+      "type": "single",
+      "prompt": "The purchase-invoice history is 6 GB as Parquet and grows by 1 GB a year. The monthly close query takes 40 seconds with DuckDB on a finance laptop; the deadline is one hour. A colleague proposes moving it to a Spark cluster \"to be ready for growth\". What is the sound response?",
+      "options": [
+        "Move now: a cluster is always faster than one machine for analytical queries of this kind",
+        "Move now, because Parquet files need a distributed engine to be read in parallel",
+        "Keep it on one node and stop measuring, since the data will never outgrow it",
+        "Keep one node, log the run time monthly, and agree what time would justify a move"
+      ],
+      "correct": [
+        3
+      ],
+      "explanation": "At 40 seconds against an hour the measured headroom is large; the move to a distributed engine should rest on a measured threshold, not on expected growth.",
+      "misconceptions": [
+        "Assumes a cluster wins at any size, ignoring start-up and shuffle costs on small data",
+        "Believes Parquet needs a cluster, though single-node engines read it in parallel",
+        "Treats today's measurement as permanent instead of watching the trend",
+        ""
+      ],
+      "lo": [
+        "LO1"
+      ],
+      "day": "day2",
+      "session": 3,
+      "level": "evaluate",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-dedup-partition",
+      "type": "single",
+      "prompt": "To keep the latest version of each supplier-invoice line, a colleague writes: SELECT * FROM invoice_lines_raw QUALIFY row_number() OVER (PARTITION BY invoice_no ORDER BY updated_at DESC) = 1. An invoice has one to twelve lines (line_no). What does the result get wrong?",
+      "options": [
+        "Nothing: QUALIFY keeps one row per invoice, and that row is the latest version",
+        "It keeps duplicates, because row_number gives rows with equal updated_at the same number",
+        "It fails, because QUALIFY cannot be used without a GROUP BY",
+        "Multi-line invoices keep only their last-changed line, so totals are too low"
+      ],
+      "correct": [
+        3
+      ],
+      "explanation": "The window is partitioned by the invoice, not by the invoice line, so row_number keeps one line per invoice; the partition must be the line's key, invoice_no and line_no.",
+      "misconceptions": [
+        "Confuses the invoice's key with the key of the invoice line",
+        "Confuses row_number, which numbers every row, with rank",
+        "QUALIFY filters on window results and needs no GROUP BY",
+        ""
       ],
       "lo": [
         "LO2"
       ],
       "day": "day1",
-      "session": 1,
-      "level": "understand",
+      "session": 3,
+      "level": "analyze",
       "pool": "practice",
-      "weight": 1
+      "timer": 90
     },
     {
-      "id": "q-example-3",
+      "id": "q-late-file",
       "type": "single",
-      "prompt": "REPLACE: a practice question on LO3, as a short scenario",
+      "prompt": "Each branch sends its delivery confirmations as a daily file. The nightly load keeps rows whose updated_at is above the largest updated_at loaded so far. On Tuesday one branch's Saturday file arrives late; its rows carry Saturday's updated_at values. What happens, and what fixes it?",
       "options": [
-        "REPLACE: a wrong option that a common misconception makes tempting",
-        "REPLACE: the right answer",
-        "REPLACE: a wrong option that a common misconception makes tempting",
-        "REPLACE: a wrong option that a common misconception makes tempting"
+        "Skipped; log the files loaded and load any file not in the log",
+        "Loaded, because the watermark compares business dates, not files",
+        "Loaded twice; add DISTINCT to the nightly query to remove copies",
+        "Skipped; move the watermark back one day before every load"
+      ],
+      "correct": [
+        0
+      ],
+      "explanation": "The late rows' change times are below the watermark, so a timestamp watermark skips them; a log of loaded files answers which files are new, whatever times their rows carry.",
+      "misconceptions": [
+        "",
+        "Thinks the watermark is on the business date, when it compares change times",
+        "Expects a timestamp watermark to re-read old rows rather than skip them",
+        "A fixed look-back catches files at most one day late, and re-reads rows every night"
+      ],
+      "lo": [
+        "LO2"
+      ],
+      "day": "day1",
+      "session": 3,
+      "level": "analyze",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-quarantine-date",
+      "type": "single",
+      "prompt": "The cleaned zone's rule says invoice_date must parse as an ISO date (YYYY-MM-DD). In today's supplier file, 2 of 2,000 rows read 2026-02-31. What should the load do?",
+      "options": [
+        "Stop the whole load and wait until the supplier re-sends a corrected file",
+        "Load the 1,998 good rows and put the 2 in quarantine with the reason",
+        "Load all 2,000 rows and set the 2 bad dates to NULL",
+        "Load all 2,000 rows and change the 2 dates to 2026-02-28"
       ],
       "correct": [
         1
       ],
-      "explanation": "REPLACE: why the right answer is right, in one sentence",
+      "explanation": "A row that breaks a type rule is set aside with its reason, not repaired or blanked; the good rows still flow, and the raw zone keeps the original file.",
       "misconceptions": [
-        "REPLACE: the misconception behind this option",
+        "Lets two bad rows hold back all the good ones",
         "",
-        "REPLACE: the misconception behind this option",
-        "REPLACE: the misconception behind this option"
+        "Hides the problem: a NULL date drops out of monthly totals without a trace",
+        "Invents a value the source never sent"
+      ],
+      "lo": [
+        "LO2"
+      ],
+      "day": "day1",
+      "session": 2,
+      "level": "apply",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-partition-prune",
+      "type": "single",
+      "prompt": "Delivery confirmations are stored as Parquet partitioned by delivery_month. A dashboard query filters on driver_code = 'DR-0417' AND delivery_date >= current_date - 30, and the engine reads every file. Which change makes it read the least data?",
+      "options": [
+        "Repartition by driver_code, one folder for each of the 400 drivers",
+        "Convert the files to CSV, which is faster to scan",
+        "Also filter on delivery_month, so that the engine skips whole months",
+        "Give the engine more memory so that the same full scan finishes faster"
+      ],
+      "correct": [
+        2
+      ],
+      "explanation": "Pruning needs a predicate on the partition column; a filter on delivery_date alone does not tell the engine which month folders it may skip.",
+      "misconceptions": [
+        "Makes many small partitions, and each driver's folder still holds every month",
+        "CSV carries no column statistics and must always be read in full",
+        "",
+        "Treats a reading problem as a memory problem"
+      ],
+      "lo": [
+        "LO2"
+      ],
+      "day": "day1",
+      "session": 4,
+      "level": "analyze",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-load-log-name",
+      "type": "single",
+      "prompt": "The nightly invoice load inserts every row of each new file, and a load log records each file's name. The supplier re-sends invoices_0503.csv under the same name with two rows corrected. What does the load do, and what is the sound change?",
+      "options": [
+        "Loads the file again in full, and the load log stops the totals from doubling",
+        "Loads it again in full; a DISTINCT in the reporting view will remove the doubled rows",
+        "Inserts only the two corrected rows, because the log compares row contents",
+        "Skips the file as loaded; key the log by content hash and merge rows on their key"
+      ],
+      "correct": [
+        3
+      ],
+      "explanation": "A log keyed by name says the file was loaded, so the corrections never arrive; a content hash sees a new file, and a merge on the line key replaces the old versions instead of adding rows.",
+      "misconceptions": [
+        "Thinks a name-keyed log lets a file with the same name through",
+        "Believes DISTINCT removes versions whose values differ",
+        "Credits the log with a row-level comparison it does not make",
+        ""
       ],
       "lo": [
         "LO3"
       ],
-      "day": "day1",
+      "day": "day2",
       "session": 1,
-      "level": "apply",
+      "level": "analyze",
       "pool": "practice",
-      "weight": 1
+      "timer": 90
     },
     {
-      "id": "q-example-4",
-      "type": "tf",
-      "prompt": "REPLACE: a statement on LO4 that is true",
+      "id": "q-drift-rename",
+      "type": "single",
+      "prompt": "This week's invoice file has no discount_pct column; a new column, discount_rate, holds the same figure as a fraction (0.05 for 5%). The load inserts by column name and adds unknown columns to the table. What happens, and what should be done?",
       "options": [
-        "True",
-        "False"
+        "New rows lose their discount; map discount_rate × 100 to discount_pct and log it",
+        "Nothing goes wrong: inserting by name matches columns whatever they are called",
+        "The load fails on the missing column, which is the safe result and needs no change",
+        "Keep both columns and let the report use whichever one is not NULL"
       ],
       "correct": [
         0
       ],
-      "explanation": "REPLACE: why the right answer is right, in one sentence",
+      "explanation": "Inserting by name fills discount_pct with NULL and adds an unused column, so revenue is overstated without an error; the rename must be mapped in staging and recorded as drift.",
       "misconceptions": [
         "",
-        "REPLACE: the misconception behind this option"
+        "Thinks matching by name also matches renamed columns",
+        "Expects a by-name insert to stop on a missing column",
+        "Mixes a percentage and a fraction in one figure"
       ],
       "lo": [
-        "LO4"
+        "LO3"
       ],
-      "day": "day1",
+      "day": "day2",
       "session": 1,
-      "level": "understand",
+      "level": "analyze",
       "pool": "practice",
-      "weight": 1
+      "timer": 90
     },
     {
-      "id": "q-example-5",
+      "id": "q-feed-delete",
       "type": "single",
-      "prompt": "REPLACE: a practice question on LO5, as a short scenario",
+      "prompt": "The change feed sends a delete event for driver DR-0044, who left on 2026-04-30. The driver dimension keeps type 2 history, and past deliveries refer to the driver's rows. What should the merge do?",
       "options": [
-        "REPLACE: a wrong option that a common misconception makes tempting",
-        "REPLACE: the right answer",
-        "REPLACE: a wrong option that a common misconception makes tempting",
-        "REPLACE: a wrong option that a common misconception makes tempting"
+        "Delete every row of DR-0044, so that the dimension matches the source system",
+        "Ignore the event, since a type 2 dimension never changes its old rows",
+        "Close the current row at 2026-04-30 and add no new version of the driver",
+        "Insert a new current row with every attribute NULL to mark the departure"
+      ],
+      "correct": [
+        2
+      ],
+      "explanation": "Closing the current version records the end of the record without losing the rows that past deliveries join to.",
+      "misconceptions": [
+        "Breaks the past deliveries that point to the driver's history",
+        "Leaves a departed driver current for ever",
+        "",
+        "Adds a false version that reports would count as a driver"
+      ],
+      "lo": [
+        "LO3"
+      ],
+      "day": "day2",
+      "session": 2,
+      "level": "apply",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-api-429",
+      "type": "single",
+      "prompt": "An API returns the item price list in pages of 100 with a next cursor. Page 7 answers 429 Too Many Requests with a Retry-After of 20 seconds. Pages 1 to 6 are already in staging. What should the load do?",
+      "options": [
+        "Start again from page 1, so that staging is complete in one pass",
+        "Wait as the response asks, retry page 7 with the same cursor, then go on",
+        "Skip page 7 and carry on with page 8 so that the load finishes on time",
+        "Treat the 429 as the end of the list and record the load as complete"
       ],
       "correct": [
         1
       ],
-      "explanation": "REPLACE: why the right answer is right, in one sentence",
+      "explanation": "A 429 is a request to slow down, not an error in the data: waiting and retrying the same cursor completes the list without re-reading or losing pages.",
       "misconceptions": [
-        "REPLACE: the misconception behind this option",
+        "Re-reads six pages, which doubles them unless the load merges, and meets the limit again",
         "",
-        "REPLACE: the misconception behind this option",
-        "REPLACE: the misconception behind this option"
+        "Silently loses a hundred items",
+        "Confuses a rate limit with the end of the data"
       ],
       "lo": [
-        "LO5"
+        "LO3"
       ],
-      "day": "day1",
-      "session": 1,
+      "day": "day2",
+      "session": 2,
       "level": "apply",
       "pool": "practice",
-      "weight": 1
+      "timer": 90
     },
     {
-      "id": "q-example-6",
-      "type": "tf",
-      "prompt": "REPLACE: a statement on LO6 that is true",
+      "id": "q-grain-snapshot",
+      "type": "single",
+      "prompt": "A fact holds one row per item per day, with units_on_hand at the end of that day. The finance lead asks for \"units on hand for March\". Which aggregation answers correctly?",
       "options": [
-        "True",
-        "False"
+        "Sum units_on_hand over every day of March for each item",
+        "Average the daily rows across all items and all days of March",
+        "Count the rows of March, one for each item and day",
+        "Take each item's units_on_hand on 31 March, then sum across items"
+      ],
+      "correct": [
+        3
+      ],
+      "explanation": "Stock on hand is a snapshot measure: it adds across items but not across days, so the month's figure is the closing day's.",
+      "misconceptions": [
+        "Sums a snapshot across time, counting the same units 31 times",
+        "Mixes items and days into one average with no business meaning",
+        "Counts rows, not units",
+        ""
+      ],
+      "lo": [
+        "LO4"
+      ],
+      "day": "day3",
+      "session": 1,
+      "level": "analyze",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-tests-grain",
+      "type": "single",
+      "prompt": "The dbt model fct_delivery_stop declares one row per stop_id. Which set of tests protects that grain and the measure finance depends on?",
+      "options": [
+        "unique and not_null on stop_id, and total distance reconciled to staging",
+        "not_null on every column, so that no stop can have a missing value",
+        "accepted_values on status only, since the grain is in the model's name",
+        "A row-count test that fails when today's count is below yesterday's"
       ],
       "correct": [
         0
       ],
-      "explanation": "REPLACE: why the right answer is right, in one sentence",
+      "explanation": "The grain is a key that must be unique and present; a reconciliation of the measure catches rows lost or doubled by a join.",
       "misconceptions": [
         "",
-        "REPLACE: the misconception behind this option"
+        "Not null says nothing about duplicated rows",
+        "Trusts a name instead of a test",
+        "A growing count can still hide doubled rows"
+      ],
+      "lo": [
+        "LO4"
+      ],
+      "day": "day3",
+      "session": 2,
+      "level": "apply",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-dev-prod",
+      "type": "single",
+      "prompt": "You change how fct_delivery_stop joins the route table. The project has a dev target (schema dev) and a prod target (schema prod), and finance reads prod every morning. How do you try the change?",
+      "options": [
+        "Build it in prod straight away, since a failing test stops a bad model being written",
+        "Build and test in dev, compare with prod, then build prod from the merged change",
+        "Copy prod's tables into dev by hand, edit them there, then copy them back",
+        "Build in dev only; prod picks up the change the next time anyone queries it"
+      ],
+      "correct": [
+        1
+      ],
+      "explanation": "Development builds into its own schema, so a wrong change is found there; production is built only from reviewed, merged code.",
+      "misconceptions": [
+        "In a build the model is written before its tests run; the tests stop what comes after it",
+        "",
+        "Edits tables instead of code, so nothing can be rebuilt",
+        "Thinks prod reads from the dev schema"
+      ],
+      "lo": [
+        "LO4"
+      ],
+      "day": "day3",
+      "session": 2,
+      "level": "apply",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-agent-fuel",
+      "type": "single",
+      "prompt": "An agent rewrote the delivery fact. It reports \"all tests pass, row count unchanged\", and you confirm both. Reading the diff, you see the join to fuel prices now uses the current price instead of the price valid on the delivery date. Which check shows the effect?",
+      "options": [
+        "Run the same tests again with a full refresh, to rule out a cached result",
+        "Ask the agent to confirm that its change keeps the old behaviour",
+        "Reconcile a closed month's fuel cost with the figure finance signed off",
+        "Check that no column of the fact is NULL after the change"
+      ],
+      "correct": [
+        2
+      ],
+      "explanation": "The tests check the grain, not which price applies, so only a reconciliation against a known figure shows the cost moving.",
+      "misconceptions": [
+        "Re-running passing tests cannot find what they never test",
+        "Takes the author's word as the review",
+        "",
+        "A current price is never NULL, so the check passes"
+      ],
+      "lo": [
+        "LO4"
+      ],
+      "day": "day3",
+      "session": 4,
+      "level": "evaluate",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-classify-tickets",
+      "type": "single",
+      "prompt": "The repair-ticket extract has ticket_id, branch_code, opened_at, customer_phone, fault_text (free text typed by the agent) and repair_minutes. The report counts tickets and averages repair minutes by branch and month. Which fields does the served table keep?",
+      "options": [
+        "All six, with customer_phone masked down to its last four digits",
+        "All except customer_phone, since the free text is only a description",
+        "Those four and fault_text, so that analysts can drill down later",
+        "ticket_id, branch_code, opened_at and repair_minutes only"
+      ],
+      "correct": [
+        3
+      ],
+      "explanation": "Keep the minimum the report needs: the phone is personal data and the free text can contain it, so neither is served.",
+      "misconceptions": [
+        "Keeps contact data the report does not need, only shortened",
+        "Overlooks that free text can hold names and numbers",
+        "Keeps free text for a use nobody asked for",
+        ""
+      ],
+      "lo": [
+        "LO5"
+      ],
+      "day": "day2",
+      "session": 4,
+      "level": "apply",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-contract-rename",
+      "type": "single",
+      "prompt": "The repair-time contract, version 1.0.0, promises repair_minutes INTEGER and opened_month DATE. A change renames opened_month to month_opened and adds technician_grade. How should the version and the build respond?",
+      "options": [
+        "Breaking: version 2.0.0, and the build fails until consumers agree",
+        "Compatible: version 1.1.0, because the change adds a column",
+        "No version change, because both columns still hold the same data",
+        "A patch, version 1.0.1, because a rename only changes the label"
+      ],
+      "correct": [
+        0
+      ],
+      "explanation": "A renamed column breaks every consumer that reads the old name, whatever was added beside it, so the major version changes and the enforced contract stops the build.",
+      "misconceptions": [
+        "",
+        "Looks at the addition and misses the removal",
+        "Thinks consumers read values, not names",
+        "Treats a column name as cosmetic"
+      ],
+      "lo": [
+        "LO5"
+      ],
+      "day": "day3",
+      "session": 3,
+      "level": "evaluate",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-pseudonym",
+      "type": "single",
+      "prompt": "The served layer must let analysts count repeat deliveries per driver without showing the driver code. Driver codes are short and follow a known pattern (DR- and four digits). Which replacement for driver_code meets this?",
+      "options": [
+        "The sha256 of the code, since a hash cannot be reversed",
+        "A random value drawn again on every run of the pipeline",
+        "An HMAC of the code with a key kept outside the repository",
+        "The code with its digits reversed, so that it no longer matches the source"
+      ],
+      "correct": [
+        2
+      ],
+      "explanation": "With only ten thousand possible codes, an unkeyed hash can be reversed by hashing them all; a keyed HMAC stays stable for counting and cannot be reversed without the key.",
+      "misconceptions": [
+        "Ten thousand candidates can be hashed and matched in under a second",
+        "Breaks counting across runs and every join on the driver",
+        "",
+        "Anyone who sees the rule can undo it"
+      ],
+      "lo": [
+        "LO5"
+      ],
+      "day": "day2",
+      "session": 4,
+      "level": "apply",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-erasure-record",
+      "type": "single",
+      "prompt": "A customer's erasure request has been carried out in the warehouse, its history and the table snapshots. The data protection officer asks for an erasure record. Which record is appropriate?",
+      "options": [
+        "The customer's code, name and phone, with the date and the person who erased them",
+        "Request reference, tables and versions touched, rows removed per table, date, approving role",
+        "No record, since keeping any record would defeat the erasure",
+        "An encrypted copy of the deleted rows, in case the request is withdrawn"
+      ],
+      "correct": [
+        1
+      ],
+      "explanation": "The record must prove what was done without holding what was erased: a reference and counts are enough, and no personal data goes in.",
+      "misconceptions": [
+        "Keeps the very data the request asked to destroy",
+        "",
+        "Leaves no evidence that the request was carried out",
+        "Keeps the personal data, only encrypted"
+      ],
+      "lo": [
+        "LO5"
+      ],
+      "day": "day4",
+      "session": 4,
+      "level": "evaluate",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-retry-what",
+      "type": "single",
+      "prompt": "Four failures happened last month in the nightly pipeline. Which one should an automatic retry with a delay handle, rather than a person?",
+      "options": [
+        "The source API timed out for a minute during its nightly maintenance",
+        "The contract test failed because a column changed type",
+        "A file was skipped by the hash check because it had been loaded already",
+        "The quarantine table received 40 rows with invalid dates"
+      ],
+      "correct": [
+        0
+      ],
+      "explanation": "A transient fault clears by itself, so a delayed retry succeeds; the others fail the same way on every retry or are not failures at all.",
+      "misconceptions": [
+        "",
+        "A breaking change fails identically on every retry",
+        "Not a failure: skipping it is the correct behaviour",
+        "Bad rows need the source to fix them; a retry reads the same rows"
       ],
       "lo": [
         "LO6"
       ],
-      "day": "day1",
+      "day": "day4",
       "session": 1,
+      "level": "evaluate",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-schema-version",
+      "type": "single",
+      "prompt": "The route-cost Delta table gained a column, fuel_type, at version 9. An analyst reads the table as of version 4. What does she get?",
+      "options": [
+        "Version 4's rows, with fuel_type filled in from the current data",
+        "An error, because the table's schema has changed since version 4",
+        "The latest rows, because time travel works only on unchanged schemas",
+        "The rows and the columns of version 4, so without fuel_type at all"
+      ],
+      "correct": [
+        3
+      ],
+      "explanation": "Each version has its own schema in the log, so reading version 4 returns the rows and the columns as they were then.",
+      "misconceptions": [
+        "Expects time travel to merge past rows with present columns",
+        "Thinks schema evolution breaks reads of earlier versions",
+        "Believes an added column ends time travel",
+        ""
+      ],
+      "lo": [
+        "LO6"
+      ],
+      "day": "day4",
+      "session": 2,
       "level": "understand",
       "pool": "practice",
-      "weight": 1
+      "timer": 90
+    },
+    {
+      "id": "q-second-engine-count",
+      "type": "single",
+      "prompt": "The pipeline writes the mart as a Delta table. A second engine reads the folder with read_parquet('mart/**/*.parquet') and counts more rows than the warehouse. Why?",
+      "options": [
+        "The second engine rounds decimals differently, so some rows are split",
+        "Parquet compresses rows, and the second engine counts some of them twice",
+        "The folder still holds files that later commits removed from the table",
+        "The second engine reads only the latest partition of the table"
+      ],
+      "correct": [
+        2
+      ],
+      "explanation": "A Delta table is the set of files its log says are live; reading every Parquet file in the folder also reads files that were replaced or deleted but not yet vacuumed.",
+      "misconceptions": [
+        "Rounding changes values, not row counts",
+        "Compression is invisible to a reader",
+        "",
+        "That would give fewer rows, not more"
+      ],
+      "lo": [
+        "LO6"
+      ],
+      "day": "day4",
+      "session": 3,
+      "level": "analyze",
+      "pool": "practice",
+      "timer": 90
+    },
+    {
+      "id": "q-rerun-safe",
+      "type": "single",
+      "prompt": "The pipeline failed after publishing January and before February. Re-running it publishes all three months again. What makes this re-run safe?",
+      "options": [
+        "The orchestrator remembers January and skips it automatically",
+        "Each month's publish replaces that month's rows, so two runs give one table",
+        "The warehouse rolls back the failed run when the process exits",
+        "Nothing: a re-run always doubles January, so it must be deleted by hand first"
+      ],
+      "correct": [
+        1
+      ],
+      "explanation": "A publish that replaces its partition is idempotent: the second run leaves the same table as one run would.",
+      "misconceptions": [
+        "Relies on the scheduler instead of on the write itself",
+        "",
+        "Only an open transaction is rolled back; January was committed",
+        "Assumes every write appends"
+      ],
+      "lo": [
+        "LO6"
+      ],
+      "day": "day4",
+      "session": 3,
+      "level": "evaluate",
+      "pool": "practice",
+      "timer": 90
     }
   ]
 }

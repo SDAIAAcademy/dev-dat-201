@@ -19,9 +19,9 @@
 # - [ ] 2 · Write fct_order_line at the declared grain (12 min)
 # - [ ] 3 · Write mart_margin_monthly for the finance lead (6 min)
 # - [ ] 4 · Add column tests and a reconciliation test (9 min)
-# - [ ] 5 · Build development, then production, then rebuild only what changed (8 min)
+# - [ ] 5 · Build in development, then production, then only what changed (8 min)
 # - [ ] 6 · Generate documentation and list the fact's lineage (5 min)
-# - [ ] ✱ Stretch · Add a check that warns when a month's margin moves by more than 5 percent between two builds, and say why it should warn rather than fail
+# - [ ] ✱ Stretch · Warn when a month's margin moves by more than 5 percent between two builds, and say why a warning and not a failure
 
 # %%
 import os, sys, subprocess
