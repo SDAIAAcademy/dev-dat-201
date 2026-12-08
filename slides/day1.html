@@ -60,7 +60,7 @@ uv run jupyter lab</code></pre>
 <section class="slide" id="agenda" data-auto="agenda" data-minutes="1"></section>
 
 <!-- ======================= SESSION 1 ======================= -->
-<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1"></section>
+<section class="slide section" id="s1" data-auto="section" data-label="Systems and ELT" data-session="1" data-minutes="1"></section>
 
 <section class="slide" id="two-kinds-of-work" data-lo="LO1" data-label="Two kinds of work" data-minutes="3">
   <div class="kicker">Why the sales system cannot answer</div>
@@ -141,7 +141,7 @@ con.sql("""
   <aside class="notes"><p>Each row of this table becomes a lab: the extracts on Day 1 and 2.1, the API and the feed in 2.2, the customer file in 2.4. Ask which of these the margin report needs at all: the customer's contact details are not on the list, and that matters on Day 2.</p></aside>
 </section>
 
-<section class="slide" id="check-platform" data-lo="LO1" data-minutes="3">
+<section class="slide" id="check-platform" data-label="Checkpoint" data-lo="LO1" data-minutes="3">
   <div class="kicker">Checkpoint</div>
   <h2>Where does this workload belong?</h2>
   <div class="quiz" data-type="single" data-lo="LO1">
@@ -264,7 +264,7 @@ CREATE SCHEMA served;   -- what finance reads</code></pre>
 </section>
 
 <!-- ======================= SESSION 3 ======================= -->
-<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1"></section>
+<section class="slide section" id="s3" data-auto="section" data-label="Window functions" data-session="3" data-minutes="1"></section>
 
 <section class="slide" id="versions-not-copies" data-lo="LO2" data-label="Versions" data-minutes="3">
   <div class="kicker">Several rows, one line</div>
@@ -367,7 +367,7 @@ WINDOW w AS (PARTITION BY supplier_code ORDER BY invoiced_on);</code></pre>
   <aside class="notes"><p>Graded: mark the run in class and ask each participant to explain one step of their own code. No variant sheet is written yet (see the README, Assessment). Collect the notebook at the end. Documentation pages are allowed; assistants and generated SQL are not.</p></aside>
 </section>
 
-<section class="slide" id="check-windows" data-lo="LO2" data-minutes="3">
+<section class="slide" id="check-windows" data-label="Checkpoint" data-lo="LO2" data-minutes="3">
   <div class="kicker">Checkpoint</div>
   <h2>Which query keeps one row per invoice?</h2>
   <div class="quiz" data-type="single" data-lo="LO2">

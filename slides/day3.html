@@ -177,8 +177,10 @@ left join {{ ref('dim_zone') }} z
                 field: zone_sk</code></pre>
     <pre class="code s" data-file="tests/assert_no_units_lost.sql"><code class="language-sql">-- returns a row only when something is wrong
 select 'units differ'
-from (select sum(qty) q from {{ ref('fct_stock_movement') }}) f,
-     (select sum(qty) q from {{ ref('stg_movements') }}) s
+from (select sum(qty) q
+      from {{ ref('fct_stock_movement') }}) f,
+     (select sum(qty) q
+      from {{ ref('stg_movements') }}) s
 where f.q &lt;&gt; s.q</code></pre>
   </div>
   <aside class="notes"><p>A test is a query that returns the rows that break a rule: zero rows is a pass. In the dbt version used here, a generic test's parameters go under "arguments:". <code>dbt build</code> runs each model and then its tests, and skips everything downstream of a failure.</p></aside>

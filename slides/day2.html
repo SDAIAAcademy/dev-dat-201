@@ -131,7 +131,7 @@ FROM read_csv('notes_week_09.csv', all_varchar = true);</code></pre>
 </section>
 
 <!-- ======================= SESSION 2 ======================= -->
-<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1"></section>
+<section class="slide section" id="s2" data-auto="section" data-label="Change data capture" data-session="2" data-minutes="1"></section>
 
 <section class="slide" id="capture-change" data-lo="LO3" data-label="Capturing change" data-minutes="4">
   <div class="kicker">Change data capture</div>
@@ -212,7 +212,7 @@ save_state("carrier_api", max(r["updated_at"] for r in rows))   # ... then the w
   <aside class="notes"><p>Graded: mark the run in class and ask each participant to explain one step of their own code. No variant sheet is written yet (see the README, Assessment). The local API listens on 127.0.0.1 only and stops when the notebook ends; nothing leaves the machine.</p></aside>
 </section>
 
-<section class="slide" id="check-scd" data-lo="LO3" data-minutes="3">
+<section class="slide" id="check-scd" data-label="Checkpoint" data-lo="LO3" data-minutes="3">
   <div class="kicker">Checkpoint</div>
   <h2>What does the second run do?</h2>
   <div class="quiz" data-type="single" data-lo="LO3">
@@ -233,7 +233,7 @@ save_state("carrier_api", max(r["updated_at"] for r in rows))   # ... then the w
 </section>
 
 <!-- ======================= SESSION 3 ======================= -->
-<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1"></section>
+<section class="slide section" id="s3" data-auto="section" data-label="Single node first" data-session="3" data-minutes="1"></section>
 
 <section class="slide" id="debrief-2-2" data-lo="LO3" data-label="Debrief 2.2" data-minutes="4">
   <div class="kicker">Debrief of Lab 2.2</div>
@@ -305,7 +305,7 @@ save_state("carrier_api", max(r["updated_at"] for r in rows))   # ... then the w
   <aside class="notes"><p>The order matters: correctness before speed. A fast wrong answer is the most expensive kind.</p></aside>
 </section>
 
-<section class="slide" id="check-scale" data-lo="LO1" data-minutes="3">
+<section class="slide" id="check-scale" data-label="Checkpoint" data-lo="LO1" data-minutes="3">
   <div class="kicker">Checkpoint</div>
   <h2>What should the team do?</h2>
   <div class="quiz" data-type="single" data-lo="LO1">
@@ -326,7 +326,7 @@ save_state("carrier_api", max(r["updated_at"] for r in rows))   # ... then the w
 </section>
 
 <!-- ======================= SESSION 4 ======================= -->
-<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1"></section>
+<section class="slide section" id="s4" data-auto="section" data-label="Classifying fields" data-session="4" data-minutes="1"></section>
 
 <section class="slide" id="why-classify" data-lo="LO5" data-label="Why classify" data-minutes="3">
   <div class="kicker">ELT keeps everything</div>
@@ -395,7 +395,7 @@ def pseudonym(visitor_id: str, key: bytes) -> str:
   <aside class="notes"><p>Link to Day 4: when a person asks for destruction, the pseudonym is how the pipeline finds every row about them.</p></aside>
 </section>
 
-<section class="slide" id="check-classify" data-lo="LO5" data-minutes="3">
+<section class="slide" id="check-classify" data-label="Checkpoint" data-lo="LO5" data-minutes="3">
   <div class="kicker">Checkpoint</div>
   <h2>What should happen to this field?</h2>
   <div class="quiz" data-type="single" data-lo="LO5">
@@ -415,7 +415,7 @@ def pseudonym(visitor_id: str, key: bytes) -> str:
   <aside class="notes"><p>The register is judgement; the checks only test the customer-file decisions, which follow from what the report needs. The test in step 5 must cover every served table, so the colleague's table is caught without being named. The stretch reverses all 400 plain hashes in about a second.</p></aside>
 </section>
 
-<section class="slide" id="wrap-up" data-minutes="2">
+<section class="slide" id="wrap-up" data-label="Wrap-up" data-minutes="2">
   <div class="kicker">Day 2 · wrap-up</div>
   <h2>Three things to keep</h2>
   <div class="cols cols-3">

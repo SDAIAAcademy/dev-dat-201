@@ -122,7 +122,7 @@ def stock_movements() -&gt; None: ...</code></pre>
 </section>
 
 <!-- ======================= SESSION 2 ======================= -->
-<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1"></section>
+<section class="slide section" id="s2" data-auto="section" data-label="Snapshots and time travel" data-session="2" data-minutes="1"></section>
 
 <section class="slide" id="debrief-4-1" data-lo="LO6" data-label="Debrief 4.1" data-minutes="2">
   <div class="kicker">Debrief of Lab 4.1</div>
@@ -202,7 +202,7 @@ DeltaTable("lake/stock", version=3).to_pyarrow_table()   # as it was at version 
   <aside class="notes"><p>The Lab 4.2 stretch vacuums a copy with zero retention to show what time travel loses. Lab 4.4 uses the same operation for a reason.</p></aside>
 </section>
 
-<section class="slide" id="check-delta" data-lo="LO6" data-minutes="3">
+<section class="slide" id="check-delta" data-label="Checkpoint" data-lo="LO6" data-minutes="3">
   <div class="kicker">Checkpoint</div>
   <h2>Can version 3 still be read?</h2>
   <div class="quiz" data-type="single" data-lo="LO6">
