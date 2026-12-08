@@ -22,7 +22,7 @@
 # **Tasks**
 # - [ ] 1 · List every table and snapshot that holds the customer (6 min)
 # - [ ] 2 · Delete from history rows and served tables (6 min)
-# - [ ] 3 · Delete from the Delta table and show time travel still finds them (5 min)
+# - [ ] 3 · Unlink them in the Delta table; time travel still finds them (5 min)
 # - [ ] 4 · Vacuum and prove no version returns them (8 min)
 # - [ ] 5 · Write the erasure record (5 min)
 # - [ ] ✱ Stretch · Say what happens to the raw extracts, and draft the rule the data protection officer should approve
@@ -150,22 +150,24 @@ con = mde.connect(DB)
 #
 # ## 3 · The Delta table remembers
 #
-# Delete the customer's rows from the Delta table (`DeltaTable.delete` with a predicate on
-# `customer_sk`). Then look at version 0 again.
+# The Delta table is the published order-line fact, so the same rule applies as in the warehouse:
+# the lines stay, the link to the person goes. Set `customer_sk` to NULL on the customer's lines
+# (`DeltaTable.update` with a predicate on `customer_sk`); do not delete the lines, or the
+# published revenue no longer matches the warehouse. Then look at version 0 again.
 
 # %%
-# ✏️ Exercise: delete_from_delta() -> rows deleted
-def delete_from_delta() -> int:
+# ✏️ Exercise: unlink_in_delta() -> rows updated
+def unlink_in_delta() -> int:
     # BEGIN SOLUTION
     pred = "customer_sk IN (" + ", ".join(f"'{s}'" for s in SKS) + ")"
-    return DeltaTable(str(LAKE)).delete(pred)["num_deleted_rows"]
+    return DeltaTable(str(LAKE)).update(updates={"customer_sk": "NULL"}, predicate=pred)["num_updated_rows"]
     # END SOLUTION
 
 
 # %%
 DELETE_V = None
 try:
-    print("deleted from the latest version:", delete_from_delta())
+    print("unlinked in the latest version:", unlink_in_delta())
     DELETE_V = DeltaTable(str(LAKE)).version()
     after_delete = where_is()
     print(after_delete)
@@ -254,7 +256,7 @@ except NotImplementedError:
 # <details><summary>Answer</summary>The company keeps its own sales and revenue; the request is about the person. The
 # lines lose the link to the customer and nothing else.</details>
 #
-# 2. After the delete, the latest version had no rows of the customer. Why was that not enough?
+# 2. After the unlink, the latest version had no rows that point to the customer. Why was that not enough?
 # <details><summary>Answer</summary>Time travel reads older versions whose files still hold the rows. Only removing those
 # files (vacuum) makes the data irretrievable from the table.</details>
 #

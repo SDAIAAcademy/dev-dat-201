@@ -792,7 +792,7 @@
                 "minutes": 6
               },
               {
-                "text": "Delete from the Delta table and show time travel still finds them",
+                "text": "Unlink them in the Delta table; time travel still finds them",
                 "minutes": 5
               },
               {
