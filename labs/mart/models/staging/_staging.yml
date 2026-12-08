@@ -1,0 +1,15 @@
+version: 2
+
+models:
+  - name: stg_order_lines
+    description: The latest version of every order line, with its net revenue.
+    columns:
+      - name: order_line_id
+        description: Order number and line number; the grain of this model.
+        data_tests: [unique, not_null]
+  - name: stg_cost_history
+    description: Supplier item costs with an open end date of 9999-12-31 for the current version.
+  - name: stg_supplier_history
+    description: Supplier attributes over time.
+  - name: stg_customer_history
+    description: Pseudonymised customer attributes over time.

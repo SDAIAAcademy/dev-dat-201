@@ -1,0 +1,161 @@
+item_code,category,unit,list_price,primary_supplier
+IT-0001,disposables,each,1225.48,SUP-006
+IT-0002,storage,each,854.36,SUP-026
+IT-0003,small appliances,carton,490.02,SUP-026
+IT-0004,textiles,each,920.60,SUP-012
+IT-0005,cutlery,box,766.23,SUP-005
+IT-0006,cleaning,carton,904.56,SUP-020
+IT-0007,cookware,each,676.69,SUP-017
+IT-0008,disposables,box,1335.31,SUP-015
+IT-0009,storage,each,893.98,SUP-023
+IT-0010,small appliances,each,1052.37,SUP-030
+IT-0011,textiles,box,438.95,SUP-030
+IT-0012,cutlery,box,835.22,SUP-008
+IT-0013,cleaning,each,171.11,SUP-021
+IT-0014,cookware,box,685.77,SUP-007
+IT-0015,disposables,box,1095.43,SUP-025
+IT-0016,storage,carton,244.07,SUP-012
+IT-0017,small appliances,box,1550.16,SUP-005
+IT-0018,textiles,each,1478.90,SUP-027
+IT-0019,cutlery,each,1295.93,SUP-015
+IT-0020,cleaning,each,101.53,SUP-008
+IT-0021,cookware,box,1552.77,SUP-006
+IT-0022,disposables,carton,82.99,SUP-008
+IT-0023,storage,carton,349.09,SUP-022
+IT-0024,small appliances,box,45.42,SUP-009
+IT-0025,textiles,each,22.90,SUP-022
+IT-0026,cutlery,carton,983.29,SUP-019
+IT-0027,cleaning,carton,1015.43,SUP-031
+IT-0028,cookware,box,547.37,SUP-025
+IT-0029,disposables,box,495.44,SUP-031
+IT-0030,storage,box,639.00,SUP-002
+IT-0031,small appliances,box,690.18,SUP-010
+IT-0032,textiles,each,956.51,SUP-015
+IT-0033,cutlery,each,247.01,SUP-020
+IT-0034,cleaning,box,1132.50,SUP-009
+IT-0035,cookware,carton,677.84,SUP-029
+IT-0036,disposables,carton,363.59,SUP-017
+IT-0037,storage,carton,1599.54,SUP-028
+IT-0038,small appliances,box,942.17,SUP-016
+IT-0039,textiles,carton,1394.05,SUP-027
+IT-0040,cutlery,carton,1375.10,SUP-002
+IT-0041,cleaning,carton,526.45,SUP-030
+IT-0042,cookware,each,771.05,SUP-011
+IT-0043,disposables,each,1039.57,SUP-020
+IT-0044,storage,each,684.57,SUP-023
+IT-0045,small appliances,carton,517.65,SUP-025
+IT-0046,textiles,box,776.04,SUP-018
+IT-0047,cutlery,each,277.59,SUP-007
+IT-0048,cleaning,each,670.18,SUP-027
+IT-0049,cookware,each,48.93,SUP-030
+IT-0050,disposables,each,373.90,SUP-001
+IT-0051,storage,box,1537.37,SUP-014
+IT-0052,small appliances,box,1504.94,SUP-018
+IT-0053,textiles,carton,1055.00,SUP-008
+IT-0054,cutlery,carton,228.98,SUP-027
+IT-0055,cleaning,box,187.80,SUP-013
+IT-0056,cookware,box,1400.33,SUP-021
+IT-0057,disposables,carton,519.06,SUP-010
+IT-0058,storage,each,455.35,SUP-022
+IT-0059,small appliances,box,1005.84,SUP-009
+IT-0060,textiles,carton,131.95,SUP-012
+IT-0061,cutlery,each,1509.56,SUP-029
+IT-0062,cleaning,carton,1328.30,SUP-022
+IT-0063,cookware,each,464.47,SUP-019
+IT-0064,disposables,each,557.86,SUP-030
+IT-0065,storage,each,636.08,SUP-005
+IT-0066,small appliances,box,513.64,SUP-007
+IT-0067,textiles,each,1252.46,SUP-010
+IT-0068,cutlery,carton,1372.75,SUP-009
+IT-0069,cleaning,box,212.55,SUP-025
+IT-0070,cookware,each,1326.51,SUP-004
+IT-0071,disposables,box,381.98,SUP-011
+IT-0072,storage,box,1274.37,SUP-013
+IT-0073,small appliances,carton,253.59,SUP-014
+IT-0074,textiles,carton,1489.17,SUP-019
+IT-0075,cutlery,carton,186.13,SUP-015
+IT-0076,cleaning,each,1495.92,SUP-030
+IT-0077,cookware,each,451.03,SUP-025
+IT-0078,disposables,carton,1532.00,SUP-019
+IT-0079,storage,box,140.98,SUP-013
+IT-0080,small appliances,box,430.92,SUP-013
+IT-0081,textiles,box,224.53,SUP-017
+IT-0082,cutlery,each,1137.77,SUP-010
+IT-0083,cleaning,carton,711.89,SUP-018
+IT-0084,cookware,box,1244.47,SUP-019
+IT-0085,disposables,each,437.04,SUP-010
+IT-0086,storage,carton,59.33,SUP-004
+IT-0087,small appliances,each,458.36,SUP-007
+IT-0088,textiles,carton,418.53,SUP-017
+IT-0089,cutlery,box,483.99,SUP-031
+IT-0090,cleaning,box,1577.10,SUP-013
+IT-0091,cookware,box,489.64,SUP-020
+IT-0092,disposables,carton,1190.88,SUP-024
+IT-0093,storage,each,190.14,SUP-023
+IT-0094,small appliances,box,1211.98,SUP-030
+IT-0095,textiles,box,95.72,SUP-022
+IT-0096,cutlery,carton,442.51,SUP-027
+IT-0097,cleaning,carton,543.53,SUP-030
+IT-0098,cookware,carton,1089.89,SUP-023
+IT-0099,disposables,box,1196.70,SUP-018
+IT-0100,storage,carton,954.35,SUP-022
+IT-0101,small appliances,carton,318.55,SUP-006
+IT-0102,textiles,each,231.29,SUP-008
+IT-0103,cutlery,box,1176.61,SUP-006
+IT-0104,cleaning,carton,1374.36,SUP-013
+IT-0105,cookware,box,1274.35,SUP-001
+IT-0106,disposables,each,1387.34,SUP-012
+IT-0107,storage,box,1567.61,SUP-018
+IT-0108,small appliances,box,810.47,SUP-020
+IT-0109,textiles,box,192.44,SUP-024
+IT-0110,cutlery,carton,1446.61,SUP-028
+IT-0111,cleaning,box,1046.02,SUP-026
+IT-0112,cookware,carton,682.09,SUP-003
+IT-0113,disposables,each,1314.47,SUP-023
+IT-0114,storage,carton,1515.52,SUP-006
+IT-0115,small appliances,box,1524.53,SUP-001
+IT-0116,textiles,carton,1153.38,SUP-009
+IT-0117,cutlery,each,265.63,SUP-007
+IT-0118,cleaning,carton,1477.55,SUP-009
+IT-0119,cookware,each,1374.38,SUP-016
+IT-0120,disposables,box,318.92,SUP-032
+IT-0121,storage,carton,274.37,SUP-024
+IT-0122,small appliances,carton,76.20,SUP-025
+IT-0123,textiles,carton,25.04,SUP-032
+IT-0124,cutlery,each,913.02,SUP-029
+IT-0125,cleaning,box,339.80,SUP-031
+IT-0126,cookware,carton,1353.08,SUP-013
+IT-0127,disposables,box,462.20,SUP-028
+IT-0128,storage,carton,305.09,SUP-002
+IT-0129,small appliances,box,1368.27,SUP-030
+IT-0130,textiles,carton,1391.32,SUP-013
+IT-0131,cutlery,carton,1070.26,SUP-025
+IT-0132,cleaning,box,1317.02,SUP-025
+IT-0133,cookware,box,886.82,SUP-002
+IT-0134,disposables,carton,114.47,SUP-011
+IT-0135,storage,each,1384.09,SUP-026
+IT-0136,small appliances,carton,566.53,SUP-016
+IT-0137,textiles,carton,150.98,SUP-026
+IT-0138,cutlery,carton,1563.13,SUP-031
+IT-0139,cleaning,box,1292.38,SUP-025
+IT-0140,cookware,each,1349.61,SUP-001
+IT-0141,disposables,box,1556.89,SUP-013
+IT-0142,storage,carton,87.37,SUP-001
+IT-0143,small appliances,box,1527.47,SUP-005
+IT-0144,textiles,carton,293.09,SUP-019
+IT-0145,cutlery,carton,336.87,SUP-022
+IT-0146,cleaning,each,719.07,SUP-010
+IT-0147,cookware,each,1189.89,SUP-019
+IT-0148,disposables,carton,212.78,SUP-015
+IT-0149,storage,box,524.15,SUP-003
+IT-0150,small appliances,box,752.89,SUP-002
+IT-0151,textiles,box,1072.95,SUP-024
+IT-0152,cutlery,box,1036.37,SUP-019
+IT-0153,cleaning,box,1133.41,SUP-011
+IT-0154,cookware,carton,1129.99,SUP-022
+IT-0155,disposables,carton,1003.88,SUP-020
+IT-0156,storage,each,1293.60,SUP-029
+IT-0157,small appliances,each,1041.19,SUP-012
+IT-0158,textiles,each,751.57,SUP-019
+IT-0159,cutlery,each,363.67,SUP-023
+IT-0160,cleaning,each,12.53,SUP-020

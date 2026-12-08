@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: fct_order_line
+    description: One row per order line with its net revenue, the cost valid on the order date and its margin.
+    columns:
+      - name: order_line_id
+        description: The grain. One row per order line.
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["completed", "cancelled", "returned"]
+      - name: unit_cost
+        description: The primary supplier's cost valid on the order date.
+        data_tests: [not_null]
+      - name: item_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_item')
+                field: item_code
+      - name: supplier_sk
+        description: The supplier version valid on the order date.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_supplier')
+                field: supplier_sk
+      - name: customer_sk
+        description: The pseudonymised customer version valid on the order date.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_sk
+  - name: mart_margin_monthly
+    description: Net revenue, cost and margin of completed lines by month and branch, for the finance lead.
+    columns:
+      - name: month
+        data_tests: [not_null]
+  - name: dim_supplier
+    columns:
+      - name: supplier_sk
+        data_tests: [unique, not_null]
+  - name: dim_customer
+    columns:
+      - name: customer_sk
+        data_tests: [unique, not_null]
+  - name: dim_item
+    columns:
+      - name: item_code
+        data_tests: [unique, not_null]

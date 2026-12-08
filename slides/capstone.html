@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="deck" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capstone · Capstone: the margin mart, re-run and defended · Modern Data Engineering</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="capstone.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<div class="deck" data-course="Modern Data Engineering" data-track="ai-engineering" data-day="Capstone">
+<section class="slide title" id="title" data-auto="title" data-label="Welcome" data-n="1">
+  <div class="kicker">SDAIA Academy · Modern Data Engineering</div>
+  <h1>Capstone: the margin mart, re-run and defended</h1>
+  <p class="lead mt">Capstone: Each defence: five minutes of talk, five of questions with a live repair</p>
+  <div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>5 min talk and demo · 5 min Q&amp;A</span><span>DEV-DAT-201</span></div>
+  <aside class="notes"><p>Today belongs to the participants: keep your own talking to the opening and the closing. Before the room fills, confirm three things: every repository address has arrived, your re-runs from a clean clone are done and scored against the key in the trainer pack, and the screen shows a participant's terminal clearly.</p></aside>
+</section>
+
+<section class="slide" id="agenda" data-label="Agenda" data-n="2">
+  <div class="kicker">Capstone day</div>
+  <h2>How the day runs</h2>
+  <div class="agenda">
+    <div class="item now"><div><b>Opening and final preparation</b><small>the rubric, the rules, a rehearsal of the repair</small></div></div>
+    <div class="item"><div><b>Sixteen defences</b><small>five minutes of talk, five of questions with a live repair</small></div></div>
+    <div class="item"><div><b>Review and the follow-up task</b><small>what the re-runs showed, then the tracked task</small></div></div>
+  </div>
+  <aside class="notes"><p>Minutes for the day: opening 15, preparation 45, sixteen defences of ten minutes with two-minute changeovers 192, review 28, follow-up brief 20; 300 in all. With fewer participants, finish early rather than lengthen the defences.</p></aside>
+</section>
+
+<section class="slide" id="the-quarter" data-label="What you hand in" data-lo="LO6" data-n="3">
+  <div class="kicker">What the assessor already ran</div>
+  <h2>The second quarter, rebuilt from a clean clone</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-teal"><h4>1 · One command</h4><p class="small mb0">Raw files to the margin mart, twelve rows: three months by four branches.</p></div>
+    <div class="card c-cyan"><h4>2 · Run twice</h4><p class="small mb0">The second run changes nothing; the run log shows it.</p></div>
+    <div class="card c-coral"><h4>3 · Tests and contract</h4><p class="small mb0">The grain tested, every field classified, the contract in the build.</p></div>
+    <div class="card c-purple"><h4>4 · Assets and a table</h4><p class="small mb0">A failed run, a clean re-run, a second engine reading the table's log.</p></div>
+    <div class="card c-amber"><h4>5 · The erasure</h4><p class="small mb0">Carried through history and snapshots, with a record that names nobody.</p></div>
+    <div class="card c-navy"><h4>6 · The README</h4><p class="small mb0">Command, figures, machine, and which code an agent wrote.</p></div>
+  </div>
+  <aside class="notes"><p>The brief is labs/capstone/BRIEF.md. You re-ran every repository before today, from a clean clone on your own machine, and compared the mart with the key. Do not tell a participant their score before the defence; tell them only whether the re-run built, so nobody is surprised in front of the room.</p></aside>
+</section>
+
+<section class="slide" id="rubric" data-label="The rubric" data-n="4">
+  <div class="kicker">How the capstone is scored</div>
+  <h2>The rubric</h2>
+  <div class="bars">
+    <div class="row"><span>Mart correct from a clean checkout</span><div class="bar c-teal" style="--w:100%"></div><span class="val">25%</span></div>
+    <div class="row"><span>Idempotent ingestion, type 2 history</span><div class="bar c-cyan" style="--w:80%"></div><span class="val">20%</span></div>
+    <div class="row"><span>Tests, lineage, contract enforced</span><div class="bar c-coral" style="--w:80%"></div><span class="val">20%</span></div>
+    <div class="row"><span>Recovery and a second engine</span><div class="bar c-purple" style="--w:80%"></div><span class="val">20%</span></div>
+    <div class="row"><span>Defence and live repair</span><div class="bar c-amber" style="--w:60%"></div><span class="val">15%</span></div>
+  </div>
+  <div class="callout tip mt"><b>Every figure comes from a run.</b> Say which command produced it and on which machine.</div>
+  <aside class="notes"><p>Each defect is marked once, where its cause lies: a wrong cost rule costs marks under the mart, not again under the tests. How the course is assessed as a whole: the supervised AI-off check 20%, the graded labs 30%, this capstone with its defence 50%. A pass is 70% overall and at least 60% on both the check and the capstone.</p></aside>
+</section>
+
+<section class="slide" id="rules" data-label="Rules" data-n="5">
+  <div class="kicker">Three rules for today</div>
+  <h2>Your pipeline, your runs, your explanation</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-teal"><h4>AI-full, defended</h4><p class="small mb0">Agents may have written any of it. You explain every line the assessor points at.</p></div>
+    <div class="card c-coral"><h4>No secrets in the repository</h4><p class="small mb0">The pseudonym key lives outside it. A committed key is a finding, even if deleted later.</p></div>
+    <div class="card c-purple"><h4>Repair, then prove it</h4><p class="small mb0">After the repair, show the result equals a clean run: counts and the fingerprint.</p></div>
+  </div>
+  <aside class="notes"><p>The AI policy is the catalog entry's: AI-full in the capstone, where the participant reviews and defends any agent-written code. Authenticity rests on the assessor's re-run, the commit history and the run logs, and on the live repair. In the questions, point at one file the README says an agent wrote and ask what was wrong with its first version.</p></aside>
+</section>
+
+<section class="slide" id="format" data-label="Format" data-n="6">
+  <div class="kicker">Format</div>
+  <h2>Ten minutes for each defence</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>1 · The design</h4><p class="small mb0">The grain, one history decision, one cost rule. No slides needed.</p></div>
+    <div class="card c-cyan"><h4>2 · The evidence</h4><p class="small mb0">The run log, the failed run and its re-run, the erasure record.</p></div>
+    <div class="card c-coral"><h4>3 · The repair</h4><p class="small mb0">The assessor breaks one thing; you find it, fix it and re-run.</p></div>
+  </div>
+  <div class="callout note mt"><b>Your terminal, your repository.</b> Have a clean clone open and the one command ready to type.</div>
+  <aside class="notes"><p>Choose the injected failure from the list in the trainer pack's rubric, and vary it between participants so that the repair cannot be rehearsed from a neighbour's. Inject it at the start of the questions, while the participant watches.</p></aside>
+</section>
+
+<section class="slide order" id="running-order" data-label="Running order, first half" data-n="7">
+  <div class="kicker">Running order</div>
+  <h2>Defences 1 to 8</h2>
+  <table class="t small">
+    <tr><th>#</th><th>Participant</th><th>Repository</th></tr>
+    <tr><td>1</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>2</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>3</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>4</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>5</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>6</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>7</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>8</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+  </table>
+  <aside class="notes"><p>Type the names in at the start; the fields are not saved, so keep the list in your notes too. Take a break after the eighth defence.</p></aside>
+</section>
+
+<section class="slide order" id="running-order-2" data-label="Running order, second half" data-n="8">
+  <div class="kicker">Running order</div>
+  <h2>Defences 9 to 16</h2>
+  <table class="t small">
+    <tr><th>#</th><th>Participant</th><th>Repository</th></tr>
+    <tr><td>9</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>10</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>11</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>12</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>13</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>14</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>15</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+    <tr><td>16</td><td><input placeholder="participant"></td><td><input placeholder="repository"></td></tr>
+  </table>
+  <aside class="notes"><p>Leave the second half's order flexible: a participant whose re-run failed this morning may go last, to fix it during the first half.</p></aside>
+</section>
+
+<section class="slide dark" id="final-prep" data-label="Before the first defence" data-n="9">
+  <div class="kicker">Before the first defence</div>
+  <h1>Final preparation · 45 minutes</h1>
+  <div class="timer" data-minutes="45"></div>
+  <p class="lead">Clone your repository fresh, run the one command, and practise one repair on your own pipeline.</p>
+  <aside class="notes"><p>Press T to start the timer. Walk the room: ask each participant to delete one weekly extract from their own clean clone, run, restore it and run again. A pipeline that cannot survive that will not survive the injected failure.</p></aside>
+</section>
+
+<section class="slide dark presenting" id="now-presenting" data-label="Now defending" data-n="10">
+  <div class="kicker center">Now defending</div>
+  <div class="center"><input placeholder="Participant · repository"></div>
+  <div class="timers mt">
+    <div><h3>Talk</h3><div class="timer" data-minutes="5"></div></div>
+    <div><h3>Questions and repair</h3><div class="timer" data-minutes="5"></div></div>
+  </div>
+  <aside class="notes"><p>Type the participant's name and press T to start the talk timer; start the second timer when you inject the failure. Two questions every time: "where does this figure come from?", expecting a file or a command, and "what did the agent get wrong?". Mark the three defence marks (five each) on the sheet before the next participant connects. Reuse this slide for every defence.</p></aside>
+</section>
+
+<section class="slide" id="review" data-label="Trainer review" data-n="11">
+  <div class="kicker">Trainer review</div>
+  <h2>What the re-runs and defences showed</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Strongest patterns</h4><p class="small mb0">What several pipelines got right.</p></div>
+    <div class="card c-coral"><h4>Common gaps</h4><p class="small mb0">The planted problems most pipelines missed.</p></div>
+    <div class="card c-purple"><h4>One surprise</h4><p class="small mb0">A repair or a design nobody expected.</p></div>
+  </div>
+  <aside class="notes"><p>Fill these in from your marking sheet during the last break. Name pipelines for strengths; keep gaps anonymous. The planted problems are listed in the trainer pack: say which ones most pipelines handled, without giving the figures, since later cohorts use the same data.</p></aside>
+</section>
+
+<section class="slide" id="follow-up" data-label="The follow-up task" data-n="12">
+  <div class="kicker">The tracked follow-up task · four hours</div>
+  <h2>Run it at work, on a quarter of your own</h2>
+  <ul class="bullets">
+    <li><b>Within four weeks:</b> run the same pipeline pattern on one source from your own work, synthetic or approved</li>
+    <li><b>Hand in:</b> the run log of two runs, the contract, and one page on what broke</li>
+    <li><b>Never:</b> real personal data in a public repository</li>
+  </ul>
+  <aside class="notes"><p>The follow-up task is part of the guided self-study hours (four of the ten). Record who handed in; it is tracked, not graded. Agree with each participant's manager which source they may use before they start.</p></aside>
+</section>
+
+<section class="slide" id="what-next" data-label="After the course" data-n="13">
+  <div class="kicker">After the course</div>
+  <h2>Keep going</h2>
+  <ul class="bullets">
+    <li><b>Your pipeline stays yours:</b> keep it re-runnable and add the next test you named today</li>
+    <li><b>Log-based capture and streaming:</b> DEV-DAT-203</li>
+    <li><b>Contract versioning and observability:</b> DEV-DAT-204</li>
+  </ul>
+</section>
+
+<section class="slide dark" id="thanks" data-label="Thank you" data-n="14">
+  <div class="kicker">SDAIA Academy</div>
+  <h1>Thank you</h1>
+  <p class="lead">Modern Data Engineering</p>
+</section>
+</div>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:20:49Z","version":"2027.1.0","commit":"b2439be"},"course":{"id":"dev-dat-201","code":"DEV-DAT-201","title":"Modern Data Engineering","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-201/","repo":"SDAIAAcademy/dev-dat-201","home":"../index.html"},"deck":{"id":"capstone","kind":"capstone","day":5,"label":"Capstone","title":"Capstone: the margin mart, re-run and defended","prev":"day4.html","next":null,"md":"capstone.md","alt":{}},"sessions":[],"slides":[{"id":"title","n":1,"title":"Capstone: the margin mart, re-run and defended","kind":"title","session":0,"hash":"ba13a737","md":"#### [capstone#title] Capstone: the margin mart, re-run and defended\n\n*SDAIA Academy · Modern Data Engineering*\n\nCapstone: Each defence: five minutes of talk, five of questions with a live repair\n\nAI Engineering Track · 4 teaching days + capstone day · 5 min talk and demo · 5 min Q&A · DEV-DAT-201","notes":"Today belongs to the participants: keep your own talking to the opening and the closing. Before the room fills, confirm three things: every repository address has arrived, your re-runs from a clean clone are done and scored against the key in the trainer pack, and the screen shows a participant's terminal clearly.","minutes":null,"lo":[]},{"id":"agenda","n":2,"title":"How the day runs","kind":"content","session":0,"hash":"8c7b977d","md":"#### [capstone#agenda] How the day runs\n\n*Capstone day*\n\n- **Opening and final preparation**: the rubric, the rules, a rehearsal of the repair\n- **Sixteen defences**: five minutes of talk, five of questions with a live repair\n- **Review and the follow-up task**: what the re-runs showed, then the tracked task","notes":"Minutes for the day: opening 15, preparation 45, sixteen defences of ten minutes with two-minute changeovers 192, review 28, follow-up brief 20; 300 in all. With fewer participants, finish early rather than lengthen the defences.","minutes":null,"lo":[]},{"id":"the-quarter","n":3,"title":"The second quarter, rebuilt from a clean clone","kind":"content","session":0,"hash":"0ae3781b","md":"#### [capstone#the-quarter] The second quarter, rebuilt from a clean clone\n\n*What the assessor already ran*\n\n- **1 · One command.** Raw files to the margin mart, twelve rows: three months by four branches.\n- **2 · Run twice.** The second run changes nothing; the run log shows it.\n- **3 · Tests and contract.** The grain tested, every field classified, the contract in the build.\n- **4 · Assets and a table.** A failed run, a clean re-run, a second engine reading the table's log.\n- **5 · The erasure.** Carried through history and snapshots, with a record that names nobody.\n- **6 · The README.** Command, figures, machine, and which code an agent wrote.","notes":"The brief is labs/capstone/BRIEF.md. You re-ran every repository before today, from a clean clone on your own machine, and compared the mart with the key. Do not tell a participant their score before the defence; tell them only whether the re-run built, so nobody is surprised in front of the room.","minutes":null,"lo":["LO6"]},{"id":"rubric","n":4,"title":"The rubric","kind":"content","session":0,"hash":"c7709fc3","md":"#### [capstone#rubric] The rubric\n\n*How the capstone is scored*\n\n| Item | Value |\n| --- | --- |\n| Mart correct from a clean checkout | 25% |\n| Idempotent ingestion, type 2 history | 20% |\n| Tests, lineage, contract enforced | 20% |\n| Recovery and a second engine | 20% |\n| Defence and live repair | 15% |\n\n> **Every figure comes from a run.** Say which command produced it and on which machine.","notes":"Each defect is marked once, where its cause lies: a wrong cost rule costs marks under the mart, not again under the tests. How the course is assessed as a whole: the supervised AI-off check 20%, the graded labs 30%, this capstone with its defence 50%. A pass is 70% overall and at least 60% on both the check and the capstone.","minutes":null,"lo":[]},{"id":"rules","n":5,"title":"Your pipeline, your runs, your explanation","kind":"content","session":0,"hash":"a8055c71","md":"#### [capstone#rules] Your pipeline, your runs, your explanation\n\n*Three rules for today*\n\n- **AI-full, defended.** Agents may have written any of it. You explain every line the assessor points at.\n- **No secrets in the repository.** The pseudonym key lives outside it. A committed key is a finding, even if deleted later.\n- **Repair, then prove it.** After the repair, show the result equals a clean run: counts and the fingerprint.","notes":"The AI policy is the catalog entry's: AI-full in the capstone, where the participant reviews and defends any agent-written code. Authenticity rests on the assessor's re-run, the commit history and the run logs, and on the live repair. In the questions, point at one file the README says an agent wrote and ask what was wrong with its first version.","minutes":null,"lo":[]},{"id":"format","n":6,"title":"Ten minutes for each defence","kind":"content","session":0,"hash":"01cde46d","md":"#### [capstone#format] Ten minutes for each defence\n\n*Format*\n\n- **1 · The design.** The grain, one history decision, one cost rule. No slides needed.\n- **2 · The evidence.** The run log, the failed run and its re-run, the erasure record.\n- **3 · The repair.** The assessor breaks one thing; you find it, fix it and re-run.\n\n> **Your terminal, your repository.** Have a clean clone open and the one command ready to type.","notes":"Choose the injected failure from the list in the trainer pack's rubric, and vary it between participants so that the repair cannot be rehearsed from a neighbour's. Inject it at the start of the questions, while the participant watches.","minutes":null,"lo":[]},{"id":"running-order","n":7,"title":"Defences 1 to 8","kind":"order","session":0,"hash":"f962adc9","md":"#### [capstone#running-order] Defences 1 to 8\n\n*Running order*\n\n| # | Participant | Repository |\n| --- | --- | --- |\n| 1 |  |  |\n| 2 |  |  |\n| 3 |  |  |\n| 4 |  |  |\n| 5 |  |  |\n| 6 |  |  |\n| 7 |  |  |\n| 8 |  |  |","notes":"Type the names in at the start; the fields are not saved, so keep the list in your notes too. Take a break after the eighth defence.","minutes":null,"lo":[]},{"id":"running-order-2","n":8,"title":"Defences 9 to 16","kind":"order","session":0,"hash":"2d1fc5df","md":"#### [capstone#running-order-2] Defences 9 to 16\n\n*Running order*\n\n| # | Participant | Repository |\n| --- | --- | --- |\n| 9 |  |  |\n| 10 |  |  |\n| 11 |  |  |\n| 12 |  |  |\n| 13 |  |  |\n| 14 |  |  |\n| 15 |  |  |\n| 16 |  |  |","notes":"Leave the second half's order flexible: a participant whose re-run failed this morning may go last, to fix it during the first half.","minutes":null,"lo":[]},{"id":"final-prep","n":9,"title":"Final preparation · 45 minutes","kind":"content","session":0,"hash":"a48e70bd","md":"#### [capstone#final-prep] Final preparation · 45 minutes\n\n*Before the first defence*\n\nClone your repository fresh, run the one command, and practise one repair on your own pipeline.","notes":"Press T to start the timer. Walk the room: ask each participant to delete one weekly extract from their own clean clone, run, restore it and run again. A pipeline that cannot survive that will not survive the injected failure.","minutes":null,"lo":[]},{"id":"now-presenting","n":10,"title":"Talk","kind":"presenting","session":0,"hash":"4bba865c","md":"#### [capstone#now-presenting] Talk\n\n*Now defending*\n\n##### Questions and repair","notes":"Type the participant's name and press T to start the talk timer; start the second timer when you inject the failure. Two questions every time: \"where does this figure come from?\", expecting a file or a command, and \"what did the agent get wrong?\". Mark the three defence marks (five each) on the sheet before the next participant connects. Reuse this slide for every defence.","minutes":null,"lo":[]},{"id":"review","n":11,"title":"What the re-runs and defences showed","kind":"content","session":0,"hash":"306a171a","md":"#### [capstone#review] What the re-runs and defences showed\n\n*Trainer review*\n\n- **Strongest patterns.** What several pipelines got right.\n- **Common gaps.** The planted problems most pipelines missed.\n- **One surprise.** A repair or a design nobody expected.","notes":"Fill these in from your marking sheet during the last break. Name pipelines for strengths; keep gaps anonymous. The planted problems are listed in the trainer pack: say which ones most pipelines handled, without giving the figures, since later cohorts use the same data.","minutes":null,"lo":[]},{"id":"follow-up","n":12,"title":"Run it at work, on a quarter of your own","kind":"content","session":0,"hash":"b1a9452c","md":"#### [capstone#follow-up] Run it at work, on a quarter of your own\n\n*The tracked follow-up task · four hours*\n\n- **Within four weeks:** run the same pipeline pattern on one source from your own work, synthetic or approved\n- **Hand in:** the run log of two runs, the contract, and one page on what broke\n- **Never:** real personal data in a public repository","notes":"The follow-up task is part of the guided self-study hours (four of the ten). Record who handed in; it is tracked, not graded. Agree with each participant's manager which source they may use before they start.","minutes":null,"lo":[]},{"id":"what-next","n":13,"title":"Keep going","kind":"content","session":0,"hash":"44736143","md":"#### [capstone#what-next] Keep going\n\n*After the course*\n\n- **Your pipeline stays yours:** keep it re-runnable and add the next test you named today\n- **Log-based capture and streaming:** DEV-DAT-203\n- **Contract versioning and observability:** DEV-DAT-204","notes":"","minutes":null,"lo":[]},{"id":"thanks","n":14,"title":"Thank you","kind":"content","session":0,"hash":"fe839cb0","md":"#### [capstone#thanks] Thank you\n\n*SDAIA Academy*\n\nModern Data Engineering","notes":"","minutes":null,"lo":[]}],"activities":[],"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":"capstone.md","llms":"../llms.txt"},"tasks":[],"tools":[]},"bridge":{"allowedOrigins":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

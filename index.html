@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="page" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modern Data Engineering · SDAIA Academy</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<meta name="description" content="Build a batch pipeline that can safely run twice: analytical SQL, incremental loads with history, a tested star schema under a contract, orchestrated into an open table format">
+<link rel="icon" href="_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="index.md">
+<link rel="describedby" href="llms.txt">
+<link rel="stylesheet" href="_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo" id="logo"></div><nav><a href="slides/day1.html">Slides</a><a href="practice.html">Practice</a><a href="index.md" type="text/markdown">Markdown</a></nav></div>
+<div class="kicker">AI Engineering Track · SDAIA Academy · DEV-DAT-201</div>
+<h1>Modern Data Engineering<span class="sub ar" lang="ar" dir="rtl">هندسة البيانات الحديثة</span></h1>
+<p>Build a batch pipeline that can safely run twice: analytical SQL, incremental loads with history, a tested star schema under a contract, orchestrated into an open table format</p>
+<div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>36 hours</span><span>Level 200</span></div>
+</div>
+</header>
+<main class="wrap">
+<h2>About the course</h2>
+<p>Participants build one batch pipeline end to end for a fictional trading company whose margin report nobody trusts. They query raw extracts with analytical SQL, load an API and a database change feed incrementally, and model a star schema with a slowly changing supplier dimension. Tested transformations and an agreed data contract run under an orchestrator, and the result lands in an open table format that a second engine reads. All data is synthetic and deterministic. Log-based capture and streaming continue in DEV-DAT-203; contract versioning and observability in DEV-DAT-204.</p>
+<p><b>Who it is for:</b> Practitioners. Software, data and analytics engineers, BI developers and data modellers who move data from source systems to the people, models and agents that use it.</p>
+<p><b>Format:</b> Intensive: 4 teaching days and a capstone day, with guided pre-work and a tracked follow-up task</p>
+<h2>The case study</h2>
+<div class="note info"><b>The trading company (fictional).</b> A wholesale distributor of commercial kitchen and catering supplies in one unnamed region, whose monthly margin report nobody trusts. Its sources are weekly sales extracts, a supplier API, a change feed of supplier costs and a customer file, all synthetic and generated with a fixed seed; every code is invented and no person is named.</div>
+<h2>The course</h2>
+<div class="day">
+<div class="day-head c-teal"><div><div class="t">Day 1 · 4 sessions · 4 labs</div><h3>Platform shapes and analytical SQL</h3></div><a class="btn" href="slides/day1.html">Open the slides</a></div>
+<div class="scroll"><table>
+<tr><th>Session</th><th>Topic</th><th>Lab</th></tr>
+<tr><td>1</td><td><b>Transactional and analytical systems, and ELT</b><br>Why the sales system cannot answer the margin question, which platform shape can, and why the data is loaded before it is transformed<ul><li>Distinguish transactional, warehouse, lake and lakehouse platforms by the workload each serves</li><li>Explain extract, load, transform and where each step runs</li><li>Query raw CSV extracts in place with a single-node engine</li></ul></td><td><a href="labs/D1_1.ipynb">Lab 1.1 · Place the workloads, then read the extracts in place</a> <span class="muted">(30 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D1_1.ipynb">Open in Colab</a></td></tr>
+<tr><td>2</td><td><b>Raw, cleaned and served zones</b><br>Three zones with three owners: the untouched extracts, a typed and checked copy, and the tables people read<ul><li>Separate raw, cleaned and served data by who may change and who may read each</li><li>Type raw text columns and send rows that fail into quarantine with a reason</li><li>Trace a served figure back to the raw rows it came from</li></ul></td><td><a href="labs/D1_2.ipynb">Lab 1.2 · Build the three zones and quarantine bad rows</a> <span class="muted">(30 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D1_2.ipynb">Open in Colab</a></td></tr>
+<tr><td>3</td><td><b>Window functions and incremental predicates</b><br>Latest versions, running and rolling figures, and the predicate that finds late records<ul><li>Keep the latest version of each record with ROW_NUMBER over a partition</li><li>Compute running and rolling figures with window frames</li><li>Select new and changed rows by update time, not by business date</li></ul></td><td><a href="labs/D1_3.ipynb">Lab 1.3 · Query raw extracts with window functions (AI-off)</a> <span class="muted">(45 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D1_3.ipynb">Open in Colab</a></td></tr>
+<tr><td>4</td><td><b>Columnar files and partitioning</b><br>Why analytical queries read less from columnar files, and how a partition lets them skip whole files<ul><li>Explain why columnar files read less than row files for analytical queries</li><li>Partition a table by the column most queries filter on</li><li>Measure files read and query time, and label timings as machine-dependent</li></ul></td><td><a href="labs/D1_4.ipynb">Lab 1.4 · Partitioned Parquet: measure what a query reads</a> <span class="muted">(30 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D1_4.ipynb">Open in Colab</a></td></tr>
+</table></div>
+</div>
+<div class="day">
+<div class="day-head c-cyan"><div><div class="t">Day 2 · 4 sessions · 4 labs</div><h3>Ingestion and change</h3></div><a class="btn" href="slides/day2.html">Open the slides</a></div>
+<div class="scroll"><table>
+<tr><th>Session</th><th>Topic</th><th>Lab</th></tr>
+<tr><td>1</td><td><b>Schema drift and idempotent loads</b><br>A load that can run again without doubling anything, and a schema that may grow without warning<ul><li>Design a file load whose re-run adds nothing</li><li>Record load state: what was loaded, when, and with which content hash</li><li>Absorb an added column by name without breaking earlier loads</li></ul></td><td><a href="labs/D2_1.ipynb">Lab 2.1 · A file load that a re-run cannot double</a> <span class="muted">(30 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D2_1.ipynb">Open in Colab</a></td></tr>
+<tr><td>2</td><td><b>Change data capture, merge and slowly changing dimensions</b><br>Watermarks, cursors and change feeds applied at most once, with type 2 history<ul><li>Page through an API with a cursor and a stored watermark</li><li>Apply a change feed in log order, at most once, deletes included</li><li>Keep type 2 history with validity ranges and a current flag</li></ul></td><td><a href="labs/D2_2.ipynb">Lab 2.2 · Incremental API and change-feed loads with history</a> <span class="muted">(45 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D2_2.ipynb">Open in Colab</a></td></tr>
+<tr><td>3</td><td><b>Single node first, distributed when measured</b><br>One machine handles more than most teams expect; measure before adding a cluster<ul><li>Estimate whether a workload fits one machine from its size and growth</li><li>Measure run time of one query on two single-node engines at growing sizes</li><li>State the evidence that would justify a distributed engine</li></ul></td><td><a href="labs/D2_3.ipynb">Lab 2.3 · Measure two engines at three sizes</a> <span class="muted">(30 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D2_3.ipynb">Open in Colab</a></td></tr>
+<tr><td>4</td><td><b>Classifying fields and dropping what is not needed</b><br>Every source field gets a classification and a reason to stay, or it does not reach the served layer<ul><li>Classify every source field and record why</li><li>Drop or pseudonymise personal fields the margin report does not need</li><li>Test that no contact field reaches the served layer</li></ul></td><td><a href="labs/D2_4.ipynb">Lab 2.4 · Classify every field, keep only what the report needs</a> <span class="muted">(30 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D2_4.ipynb">Open in Colab</a></td></tr>
+</table></div>
+</div>
+<div class="day">
+<div class="day-head c-coral"><div><div class="t">Day 3 · 4 sessions · 4 labs</div><h3>Modelling, transformation and contracts</h3></div><a class="btn" href="slides/day3.html">Open the slides</a></div>
+<div class="scroll"><table>
+<tr><th>Session</th><th>Topic</th><th>Lab</th></tr>
+<tr><td>1</td><td><b>Grain, facts and dimensions</b><br>One sentence of grain decides every join; a reconciliation catches the join that breaks it<ul><li>Declare the grain of a fact table in one sentence</li><li>Join each fact row to the dimension version valid on its date</li><li>Detect a fan-out join by reconciling counts and sums</li></ul></td><td><a href="labs/D3_1.ipynb">Lab 3.1 · Declare the grain and catch a fan-out</a> <span class="muted">(25 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D3_1.ipynb">Open in Colab</a></td></tr>
+<tr><td>2</td><td><b>Tests, environments and state-aware builds</b><br>Models as version-controlled SQL, tests that stop a build, two targets, and rebuilding only what changed<ul><li>Build models as version-controlled SQL with tests and documentation</li><li>Run one project against a development and a production target</li><li>Rebuild only what changed with a state-aware selection</li></ul></td><td><a href="labs/D3_2.ipynb">Lab 3.2 · Star schema as tested transformations</a> <span class="muted">(45 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D3_2.ipynb">Open in Colab</a></td></tr>
+<tr><td>3</td><td><b>Open contract standards</b><br>A contract written in an open standard, with classification, compiled into checks the build cannot skip<ul><li>Write a data contract in the Open Data Contract Standard</li><li>Record field classification in the contract</li><li>Compile the contract into checks that stop the build</li></ul></td><td><a href="labs/D3_3.ipynb">Lab 3.3 · Write a contract and break it on purpose</a> <span class="muted">(40 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D3_3.ipynb">Open in Colab</a></td></tr>
+<tr><td>4</td><td><b>Verifying agent-written transformations</b><br>Generated SQL is reviewed like any other: against the grain, the tests and a reconciliation<ul><li>Review a generated model against the grain, the tests and a reconciliation</li><li>Find a defect that passes the tests and write the missing test</li><li>Decide to accept, fix or reject, and record why</li></ul></td><td><a href="labs/D3_4.ipynb">Lab 3.4 · Review an agent-written model</a> <span class="muted">(25 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D3_4.ipynb">Open in Colab</a></td></tr>
+</table></div>
+</div>
+<div class="day">
+<div class="day-head c-purple"><div><div class="t">Day 4 · 4 sessions · 4 labs</div><h3>Orchestration and table formats</h3></div><a class="btn" href="slides/day4.html">Open the slides</a></div>
+<div class="scroll"><table>
+<tr><th>Session</th><th>Topic</th><th>Lab</th></tr>
+<tr><td>1</td><td><b>Retries, backfills and data-aware scheduling</b><br>Assets with dependencies, partitions you can backfill, and runs triggered by changed inputs<ul><li>Express a pipeline as assets with dependencies</li><li>Backfill selected partitions after a late correction</li><li>Run work when its inputs change, not on a clock alone</li></ul></td><td><a href="labs/D4_1.ipynb">Lab 4.1 · Monthly partitions and a one-month backfill</a> <span class="muted">(30 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D4_1.ipynb">Open in Colab</a></td></tr>
+<tr><td>2</td><td><b>Snapshots, schema evolution, time travel and compaction</b><br>Files plus a transaction log make a table: versions, new columns, reads of the past and fewer small files<ul><li>Explain how a table format turns files into versioned snapshots</li><li>Evolve a table's schema without rewriting old files</li><li>Query an earlier version and compact small files</li></ul></td><td><a href="labs/D4_2.ipynb">Lab 4.2 · The mart as a Delta table</a> <span class="muted">(30 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D4_2.ipynb">Open in Colab</a></td></tr>
+<tr><td>3</td><td><b>Catalogues and multi-engine reads</b><br>One table, several engines: a catalogue names it, the log defines each snapshot, and a failed run is repaired by running again<ul><li>Explain what a catalogue adds to a table format</li><li>Recover a failed run by re-running an idempotent pipeline</li><li>Read a snapshot from a second engine through the table's log</li></ul></td><td><a href="labs/D4_3.ipynb">Lab 4.3 · Orchestrate, fail, retry and read from a second engine</a> <span class="muted">(45 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D4_3.ipynb">Open in Colab</a></td></tr>
+<tr><td>4</td><td><b>Erasure through history and snapshots</b><br>A deleted customer must leave the served tables, the history rows and every snapshot kept for time travel<ul><li>Find every place a customer's data survives: history rows, served tables and snapshots</li><li>Erase a customer so that time travel cannot bring them back</li><li>Record the erasure without recording the personal data</li></ul></td><td><a href="labs/D4_4.ipynb">Lab 4.4 · Erase one customer everywhere</a> <span class="muted">(30 min)</span><br><a href="https://colab.research.google.com/github/SDAIAAcademy/dev-dat-201/blob/main/labs/D4_4.ipynb">Open in Colab</a></td></tr>
+</table></div>
+</div>
+<div class="day">
+<div class="day-head c-amber"><div><div class="t">Capstone</div><h3>Capstone: the margin mart, re-run and defended</h3></div><a class="btn" href="slides/capstone.html">Open the slides</a></div>
+<div class="scroll"><table><tr><td>Each defence: five minutes of talk, five of questions with a live repair</td></tr></table></div>
+</div>
+<h2>Capstone</h2>
+<div class="two">
+<div><p>The margin mart from raw sources to an open table format, re-run by the assessor from a clean checkout and defended for ten minutes</p><p><b>What you submit:</b> Individual. A public GitHub repository link: the margin mart for the capstone quarter (labs/capstone), from raw sources to a Delta table, rebuilt from a clean checkout by one command, with tests and a contract in the build, the classification register, run history with a failure and a clean re-run, and a README that reports row counts, test results and run times. The assessor re-runs it from a clean checkout before the defence: five minutes of talk, then five of questions in which the assessor injects a failure and the participant repairs it live.</p><p><b>Format:</b> 5 min talk and demo · 5 min Q&amp;A</p></div>
+<div><h3>Rubric</h3><div class="bar c-teal"><span>The margin mart is correct: the assessor's re-run from a clean checkout reproduces the reference figures<i style="--w:100%"></i></span><b>25%</b></div><div class="bar c-cyan"><span>Ingestion is incremental and idempotent: a repeated load leaves counts and type 2 history unchanged<i style="--w:80%"></i></span><b>20%</b></div><div class="bar c-coral"><span>Transformations are tested and documented with lineage, and the contract with its classification is enforced in the build<i style="--w:80%"></i></span><b>20%</b></div><div class="bar c-purple"><span>The orchestrated pipeline recovers by re-running, and a second engine reads the open table format's snapshot<i style="--w:80%"></i></span><b>20%</b></div><div class="bar c-amber"><span>Defence: the decisions are explained, agent-written code is shown to be reviewed, and the injected failure is repaired live<i style="--w:60%"></i></span><b>15%</b></div></div>
+</div>
+<h2>Outcomes</h2>
+<p>By the end of the course, participants can:</p>
+<div class="day"><div class="scroll"><table>
+<tr><th></th><th>Outcomes</th><th>Level</th><th>Evidence</th></tr>
+<tr><td><b>LO1</b></td><td>Distinguish transactional, warehouse, lake and lakehouse platforms and the workloads each serves, given five described workloads</td><td>Awareness</td><td>a placement table matching the reference on four of five</td></tr>
+<tr><td><b>LO2</b></td><td>Analyse raw extracts with window functions, deduplication and incremental predicates in analytical SQL, given extracts with duplicates and late records</td><td>Applied</td><td>a notebook reproducing ten reference figures</td></tr>
+<tr><td><b>LO3</b></td><td>Implement idempotent incremental loads from an API and a change feed, applying merges with type 2 history, given a paginated API and a repeated run of the same load</td><td>Applied</td><td>run logs with identical counts and history after the repeat</td></tr>
+<tr><td><b>LO4</b></td><td>Implement a dimensional model as version-controlled transformations with tests and documentation, given staging tables and the margin requirement</td><td>Applied</td><td>passing tests and generated documentation showing lineage</td></tr>
+<tr><td><b>LO5</b></td><td>Draft a data contract in an open standard and enforce it in the build, given a consumer's requirements and a seeded breaking change</td><td>Applied</td><td>a contract file and a build that fails on the change</td></tr>
+<tr><td><b>LO6</b></td><td>Build an orchestrated pipeline into an open table format that recovers from failure by re-running, given an injected mid-run failure</td><td>Performance</td><td>run history with the failure, a clean retry and a second engine reading the snapshot</td></tr>
+</table></div></div>
+<h2>Tools</h2>
+<div class="grid">
+<div class="card c-teal"><h3>Single-node analytical engine</h3><p>DuckDB · Polars</p></div>
+<div class="card c-cyan"><h3>Ingestion</h3><p>dlt · plain Python with stored load state</p></div>
+<div class="card c-coral"><h3>Transformation framework and dataframe checks</h3><p>SQLMesh · dbt · Pandera</p></div>
+<div class="card c-purple"><h3>Data contract specification</h3><p>Open Data Contract Standard (ODCS) · contract checks compiled to SQL tests</p></div>
+<div class="card c-green"><h3>Orchestrator</h3><p>Dagster · Apache Airflow · Kestra</p></div>
+<div class="card c-teal"><h3>Open table format and catalogue</h3><p>Apache Iceberg with a REST catalogue · Delta Lake · DuckLake</p></div>
+<div class="card c-cyan"><h3>Distributed engine (demonstration)</h3><p>Apache Spark · Trino</p></div>
+</div>
+<h2>Before you start</h2>
+<h3>Prerequisites</h3>
+<ul><li>FND-DAT-101 SQL and Relational Data</li><li>FND-PRG-102 Command Line, Git and Reproducible Environments</li><li>Writes Python scripts that read and write files</li></ul>
+<div class="note tip">The labs are notebooks. Open each one in Google Colab from the table above, or clone the repository and run them locally.</div>
+<h2>Sources</h2>
+<h3>Engines and files</h3>
+<ul><li><a href="https://duckdb.org/docs/stable/">DuckDB documentation</a></li><li><a href="https://duckdb.org/docs/stable/sql/query_syntax/qualify">DuckDB: the QUALIFY clause</a></li><li><a href="https://docs.pola.rs/">Polars user guide</a></li><li><a href="https://parquet.apache.org/docs/">Apache Parquet documentation</a></li></ul>
+<h3>Modelling, transformation and contracts</h3>
+<ul><li><a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-2/">Kimball Group: type 2, add new row</a></li><li><a href="https://docs.getdbt.com/docs/build/data-tests">dbt: data tests</a></li><li><a href="https://docs.getdbt.com/reference/node-selection/syntax">dbt: node selection syntax, state selection included</a></li><li><a href="https://github.com/bitol-io/open-data-contract-standard">Open Data Contract Standard (ODCS), repository</a></li><li><a href="https://bitol-io.github.io/open-data-contract-standard/latest/">Open Data Contract Standard (ODCS), documentation</a></li></ul>
+<h3>Orchestration and table formats</h3>
+<ul><li><a href="https://docs.dagster.io/guides/build/assets">Dagster: assets</a></li><li><a href="https://docs.dagster.io/guides/build/partitions-and-backfills">Dagster: partitions and backfills</a></li><li><a href="https://docs.dagster.io/guides/build/ops/op-retries">Dagster: retries</a></li><li><a href="https://github.com/delta-io/delta/blob/master/PROTOCOL.md">Delta Lake transaction log protocol</a></li><li><a href="https://delta-io.github.io/delta-rs/">delta-rs, the Python and Rust library for Delta tables</a></li></ul>
+<h2>Files and links</h2>
+<div class="files">
+<a href="practice.html"><b>practice.html</b><span>Practice questions with feedback</span></a>
+<a href="index.md"><b>index.md</b><span>This page as Markdown, for an AI assistant</span></a>
+<a href="llms.txt"><b>llms.txt</b><span>The course for AI assistants (llms.txt)</span></a>
+<a href="https://github.com/SDAIAAcademy/dev-dat-201"><b>SDAIAAcademy/dev-dat-201</b><span>The course repository</span></a>
+</div>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Modern Data Engineering<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit b2439be</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:20:49Z","version":"2027.1.0","commit":"b2439be"},"course":{"id":"dev-dat-201","code":"DEV-DAT-201","title":"Modern Data Engineering","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-201/","repo":"SDAIAAcademy/dev-dat-201","home":"index.html"},"ai":{"context":{"course":"context/course.md","courseJs":"context/course.js","day":null,"llms":"llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="_engine/academy.js"></script>
+</body>
+</html>

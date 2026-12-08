@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="deck" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 4 · Orchestration and table formats · Modern Data Engineering</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="day4.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<div class="deck" data-course="Modern Data Engineering" data-track="ai-engineering" data-day="Day 4">
+<!-- ======================= OPENING (counts to session 1) ======================= -->
+<section class="slide title" id="title" data-auto="title" data-minutes="2" data-label="Welcome" data-n="1">
+  <div class="kicker">SDAIA Academy · Modern Data Engineering</div>
+  <h1>Orchestration and table formats</h1>
+  <p class="lead mt">Day 4: A pipeline that recovers by running again, into tables a second engine reads</p>
+  <div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>4 sessions · 4 labs</span><span>DEV-DAT-201</span></div>
+  <aside class="notes"><p>Day 4 makes the pipeline run on its own, publish to an open table format and survive failure; it ends with an erasure request and the capstone brief. Lab 4.3 is graded.</p></aside>
+</section>
+
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1" data-label="Agenda" data-n="2">
+  <div class="kicker">Today</div>
+  <h2>Orchestration and table formats</h2>
+  <div class="agenda"><div class="item"><div><b>Session 1 · Retries, backfills and data-aware scheduling</b><small>Assets with dependencies, partitions you can backfill, and runs triggered by changed inputs</small></div></div><div class="item"><div><b>Session 2 · Snapshots, schema evolution, time travel and compaction</b><small>Files plus a transaction log make a table: versions, new columns, reads of the past and fewer small files</small></div></div><div class="item"><div><b>Session 3 · Catalogues and multi-engine reads</b><small>One table, several engines: a catalogue names it, the log defines each snapshot, and a failed run is repaired by running again</small></div></div><div class="item"><div><b>Session 4 · Erasure through history and snapshots</b><small>A deleted customer must leave the served tables, the history rows and every snapshot kept for time travel</small></div></div></div>
+</section>
+
+<section class="slide" id="check-review-day3" data-lo="LO5" data-label="Review" data-minutes="3" data-n="3">
+  <div class="kicker">Review of Day 3</div>
+  <h2>Which change can ship under contract version 1?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5" data-id="check-review-day3-q1">
+    <p class="lead">The stock-on-hand contract (1.0.0) promises <code>stock_date</code> DATE, <code>item_code</code> VARCHAR and <code>units</code> INTEGER.</p>
+    <div class="opts">
+      <div class="opt" data-why="A rename removes the promised column; every reader of item_code breaks" data-k="A">Rename item_code to sku</div>
+      <div class="opt" data-ok data-k="B">Add a column reorder_level</div>
+      <div class="opt" data-why="A new type changes comparisons and sums for every reader" data-k="C">Make units DECIMAL(12,3)</div>
+      <div class="opt" data-why="Readers filtering by date would compare text with dates" data-k="D">Store stock_date as text 'YYYY-MM-DD'</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> An added column changes nothing a reader already uses: a minor version.</div>
+  </div>
+  <aside class="notes"><p>Answer: add a column. Everything else needs a new major version, served beside the old one for a while.</p></aside>
+</section>
+
+<!-- ======================= SESSION 1 ======================= -->
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1" data-n="4">
+  <div class="kicker">Session 1</div>
+  <h1>Retries, backfills and data-aware scheduling</h1>
+  <ul class="bullets outcomes"><li>Express a pipeline as assets with dependencies</li><li>Backfill selected partitions after a late correction</li><li>Run work when its inputs change, not on a clock alone</li></ul>
+  <div class="sess-no">01</div>
+</section>
+
+<section class="slide" id="why-orchestrate" data-lo="LO6" data-label="Orchestration" data-minutes="3" data-n="5" data-session="1">
+  <div class="kicker">Beyond a timetable</div>
+  <h2>An orchestrator knows what depends on what, what ran and what failed</h2>
+  <div class="cols cols-2">
+    <div class="card c-coral"><h4>A clock alone</h4><p class="small mb0">Runs each script at a time. Does not know that the mart needs the sources first, or that last night's run failed half-way.</p></div>
+    <div class="card c-teal"><h4>An orchestrator</h4><p class="small mb0">Runs steps in dependency order, records every run and its outputs, retries, and backfills the parts that need it.</p></div>
+  </div>
+  <aside class="notes"><p>The labs use Dagster because it models data assets directly and runs in-process in a notebook. The ideas carry to other orchestrators. Sources: Dagster documentation, assets.</p></aside>
+</section>
+
+<section class="slide" id="assets" data-lo="LO6" data-label="Assets" data-minutes="4" data-n="6" data-session="1">
+  <div class="kicker">Software-defined assets</div>
+  <h2>Declare the tables you want; dependencies follow from what each one reads</h2>
+  <pre class="code s" data-file="python · the stock pipeline, a parallel example"><code class="language-python"><span class="hljs-keyword">import</span> dagster <span class="hljs-keyword">as</span> dg
+
+<span class="hljs-meta">@dg.asset</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">stock_movements</span>() -&gt; <span class="hljs-literal">None</span>: ...            <span class="hljs-comment"># load the warehouse files</span>
+
+<span class="hljs-meta">@dg.asset(<span class="hljs-params">deps=[stock_movements]</span>)</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">stock_on_hand_daily</span>() -&gt; <span class="hljs-literal">None</span>: ...        <span class="hljs-comment"># rebuild the daily table</span>
+
+dg.materialize([stock_movements, stock_on_hand_daily])</code></pre>
+  <aside class="notes"><p>An asset is a table (or file) and the function that produces it. The orchestrator stores each materialisation with its metadata: row counts, fingerprints, versions. That record is what later decisions read.</p></aside>
+</section>
+
+<section class="slide" id="partitions" data-lo="LO6" data-label="Partitions" data-minutes="4" data-n="7" data-session="1">
+  <div class="kicker">Partitions</div>
+  <h2>One asset, one partition per period, each materialised on its own</h2>
+  <pre class="code s" data-file="python"><code class="language-python">weeks = dg.StaticPartitionsDefinition([<span class="hljs-string">&quot;2025-W01&quot;</span>, <span class="hljs-string">&quot;2025-W02&quot;</span>, <span class="hljs-string">&quot;2025-W03&quot;</span>])
+
+<span class="hljs-meta">@dg.asset(<span class="hljs-params">partitions_def=weeks</span>)</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">stock_on_hand_weekly</span>(<span class="hljs-params">context</span>) -&gt; <span class="hljs-literal">None</span>:
+    week = context.partition_key      <span class="hljs-comment"># replace this week only</span>
+    ...</code></pre>
+  <ul class="bullets small">
+    <li>Partition by the business date, so a late record lands in the period it belongs to.</li>
+    <li>Each partition is replaced as a whole, so re-running one is safe.</li>
+  </ul>
+  <aside class="notes"><p>Time-window partitions (daily, weekly, monthly) exist too; static ones keep the example short. Day 1's partitioned files and these partitions are the same idea at two levels.</p></aside>
+</section>
+
+<section class="slide" id="retries" data-lo="LO6" data-label="Retries" data-minutes="3" data-n="8" data-session="1">
+  <div class="kicker">Retries</div>
+  <h2>A retry is only safe when the step is idempotent</h2>
+  <pre class="code s" data-file="python"><code class="language-python"><span class="hljs-meta">@dg.asset(<span class="hljs-params">retry_policy=dg.RetryPolicy(<span class="hljs-params">max_retries=<span class="hljs-number">2</span>, delay=<span class="hljs-number">30</span></span>)</span>)</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">stock_movements</span>() -&gt; <span class="hljs-literal">None</span>: ...</code></pre>
+  <ul class="bullets small">
+    <li>Transient faults (a dropped connection, a busy API) pass on the second try.</li>
+    <li>A step that appends on every attempt turns each retry into duplicates.</li>
+  </ul>
+  <aside class="notes"><p>Retries hide transient faults; they do not fix wrong code. Put a limit and a delay on them, and watch for steps that retry every night.</p></aside>
+</section>
+
+<section class="slide" id="backfill" data-lo="LO6" data-label="Backfills" data-minutes="3" data-n="9" data-session="1">
+  <div class="kicker">Backfills</div>
+  <h2>Re-run the partitions whose inputs changed, not the whole history</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Record</b>a fingerprint of each partition's input at materialisation</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Compare</b>with the input now</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Backfill</b>the partitions that differ</div>
+  </div>
+  <aside class="notes"><p>A fingerprint is a hash of exactly what the partition is computed from. Times of last runs say nothing about whether data changed. The lab computes and compares them itself.</p></aside>
+</section>
+
+<section class="slide" id="data-aware" data-lo="LO6" data-label="Data-aware" data-minutes="3" data-n="10" data-session="1">
+  <div class="kicker">Data-aware scheduling</div>
+  <h2>Run when the inputs change, not only when the clock says</h2>
+  <ul class="bullets">
+    <li><b>Sensors</b> watch something outside (a new file, a source's watermark) and start a run.</li>
+    <li><b>Automation conditions</b> materialise an asset when its upstream assets were updated.</li>
+    <li>A schedule remains as the safety net: the latest time a run must have happened.</li>
+  </ul>
+  <aside class="notes"><p>The trading company's weekly extract arriving on a different day each week is the classic case for a sensor. Sources: Dagster documentation, sensors and declarative automation.</p></aside>
+</section>
+
+<section class="slide" id="check-backfill" data-lo="LO6" data-minutes="3" data-n="11" data-session="1">
+  <div class="kicker">Checkpoint</div>
+  <h2>What should the backfill run?</h2>
+  <div class="quiz" data-type="single" data-lo="LO6" data-id="check-backfill-q1">
+    <p class="lead">The weekly stock asset has partitions W01 to W12. A corrected count for W03 arrived today, in today's file. Fingerprints: W03 differs from its last materialisation, all others match.</p>
+    <div class="opts">
+      <div class="opt" data-why="Re-runs eleven partitions whose inputs did not change" data-k="A">All twelve weeks, to be safe</div>
+      <div class="opt" data-why="Puts the correction in the week it arrived, not the week it belongs to" data-k="B">This week's partition, W12</div>
+      <div class="opt" data-why="Partitions after W03 did not change: each week's stock is computed from its own movements" data-k="C">W03 and every week after it</div>
+      <div class="opt" data-ok data-k="D">W03 only</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The fingerprint says exactly which partition's input changed, and partitions follow the business date.</div>
+  </div>
+  <aside class="notes"><p>Answer: W03 only. If stock on hand were cumulative across weeks, later weeks would depend on W03 too: that is when "and every week after" is right. Ask the room which design they have.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-4-1" data-auto="lab" data-lab="4.1" data-minutes="30" data-label="Lab 4.1" data-n="12" data-session="1">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 4.1 · 30 min</div><h2>Monthly partitions and a one-month backfill</h2><p class="lead small">Addition to the entry's lab lines: define the monthly margin as a partitioned asset, materialise the quarter, apply a late correction to January and backfill only the months whose inputs changed.</p><a class="nb" href="../labs/D4_1.ipynb">D4_1.ipynb</a></div><ul class="checklist"><li>Define the monthly partitioned asset <span class="min">7 min</span></li><li>Materialise three months and read their metadata <span class="min">6 min</span></li><li>Apply the late correction <span class="min">4 min</span></li><li>Find the months whose input fingerprint changed <span class="min">7 min</span></li><li>Backfill those months only <span class="min">6 min</span></li><li class="stretch">✱ Stretch: Add a retry policy with a delay and show its events in the run's log.</li></ul></div>
+  <aside class="notes"><p>Dagster runs in-process; each lab keeps its run storage in its own work folder. The asset body is the exercise; the decorator is given. In step 4 make sure they compare with the recorded fingerprint, not with a freshly computed one.</p></aside>
+</section>
+
+<!-- ======================= SESSION 2 ======================= -->
+<section class="slide section" id="s2" data-auto="section" data-label="Snapshots and time travel" data-session="2" data-minutes="1" data-n="13">
+  <div class="kicker">Session 2</div>
+  <h1>Snapshots, schema evolution, time travel and compaction</h1>
+  <ul class="bullets outcomes"><li>Explain how a table format turns files into versioned snapshots</li><li>Evolve a table's schema without rewriting old files</li><li>Query an earlier version and compact small files</li></ul>
+  <div class="sess-no">02</div>
+</section>
+
+<section class="slide" id="debrief-4-1" data-lo="LO6" data-label="Debrief 4.1" data-minutes="2" data-n="14" data-session="2">
+  <div class="kicker">Debrief of Lab 4.1</div>
+  <h2>One correction, one month backfilled, two months untouched</h2>
+  <table class="t small">
+    <tr><th>Month</th><th class="num">Materialisations</th><th class="num">Lines after</th></tr>
+    <tr class="hl"><td>2026-01</td><td class="num">2</td><td class="num">3,380</td></tr>
+    <tr><td>2026-02</td><td class="num">1</td><td class="num">3,176</td></tr>
+    <tr><td>2026-03</td><td class="num">1</td><td class="num">3,746</td></tr>
+  </table>
+  <aside class="notes"><p>From the Lab 4.1 solution run: a January line returned in April moved January from 3,381 to 3,380 completed lines; only January's fingerprint changed.</p></aside>
+</section>
+
+<section class="slide" id="files-not-tables" data-lo="LO6" data-label="Files and tables" data-minutes="3" data-n="15" data-session="2">
+  <div class="kicker">The lake's problem</div>
+  <h2>A folder of files has no versions, no schema and no safe concurrent writes</h2>
+  <ul class="bullets">
+    <li>A reader during a write sees half the new files.</li>
+    <li>Nobody can say which files made up yesterday's table.</li>
+    <li>A file with an extra column is just another file.</li>
+  </ul>
+  <aside class="notes"><p>This is why Day 1's lake shape needed a fourth shape. Open table formats (Delta Lake, Apache Iceberg, Apache Hudi) add a transaction log over the files.</p></aside>
+</section>
+
+<section class="slide" id="transaction-log" data-lo="LO6" data-label="The log" data-minutes="4" data-n="16" data-session="2">
+  <div class="kicker">Delta Lake's transaction log</div>
+  <h2>Each commit is a numbered JSON file listing files added and removed</h2>
+  <div class="cols cols-2">
+    <pre class="code s" data-file="stock/_delta_log/"><code class="language-bash">00000000000000000000.json   add part-a.parquet
+00000000000000000001.json   add part-b.parquet
+00000000000000000002.json   remove part-a, part-b
+                            add part-c.parquet</code></pre>
+    <ul class="bullets small">
+      <li>Version <i>n</i> = replay commits 0 to <i>n</i>: the files added and not yet removed.</li>
+      <li>A commit appears whole or not at all, so readers never see half a write.</li>
+      <li>The log also holds the schema and per-file statistics.</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>Participants replay this log by hand in Lab 4.3 and read the table with a second engine that way. Sources: Delta Lake protocol (delta-io/delta, PROTOCOL.md).</p></aside>
+</section>
+
+<section class="slide" id="schema-evolution" data-lo="LO6" data-label="Schema evolution" data-minutes="3" data-n="17" data-session="2">
+  <div class="kicker">Schema evolution</div>
+  <h2>The table's schema grows by a commit; old files are never rewritten</h2>
+  <p class="lead">A write with a new column is refused unless the writer allows the schema to merge. After that, rows from older files read the new column as NULL, which is true: they never had it.</p>
+  <aside class="notes"><p>Day 2's drift policy again, now enforced by the table itself. Removing or retyping a column is a different, rarer operation and breaks readers, as the contract on Day 3 showed.</p></aside>
+</section>
+
+<section class="slide" id="time-travel" data-lo="LO6" data-label="Time travel" data-minutes="3" data-n="18" data-session="2">
+  <div class="kicker">Time travel</div>
+  <h2>Any version whose files still exist can be read again</h2>
+  <pre class="code s" data-file="python · stock table"><code class="language-python"><span class="hljs-keyword">from</span> deltalake <span class="hljs-keyword">import</span> DeltaTable
+DeltaTable(<span class="hljs-string">&quot;lake/stock&quot;</span>).version()                       <span class="hljs-comment"># latest, for example 12</span>
+DeltaTable(<span class="hljs-string">&quot;lake/stock&quot;</span>, version=<span class="hljs-number">3</span>).to_pyarrow_table()   <span class="hljs-comment"># as it was at version 3</span></code></pre>
+  <aside class="notes"><p>Used for audits ("what did the report show on the 5th?"), for reproducing a model run, and for rolling back a bad write. It is also why erasure needs more than a DELETE: Session 4.</p></aside>
+</section>
+
+<section class="slide" id="compaction" data-lo="LO6" data-label="Compaction" data-minutes="3" data-n="19" data-session="2">
+  <div class="kicker">Small files</div>
+  <h2>Frequent small writes leave many small files; compaction rewrites them into few</h2>
+  <ul class="bullets">
+    <li>Each file costs an open and a footer read; thousands of tiny files are slow.</li>
+    <li>Compaction is a commit: new large files added, small ones removed, rows unchanged.</li>
+    <li>The removed files stay on disk for time travel until a vacuum.</li>
+  </ul>
+  <aside class="notes"><p>The lab writes January and February week by week, then compacts. Ask them to predict the file counts before they run it.</p></aside>
+</section>
+
+<section class="slide" id="vacuum" data-lo="LO6" data-label="Vacuum" data-minutes="3" data-n="20" data-session="2">
+  <div class="kicker">Vacuum and retention</div>
+  <h2>Vacuum deletes files no longer in the table once they are older than the retention</h2>
+  <ul class="bullets">
+    <li>It frees storage, and ends time travel to the versions that needed those files.</li>
+    <li>A retention period (a week by default) protects readers that are still running.</li>
+    <li>Zero retention needs the safety check switched off, on purpose.</li>
+  </ul>
+  <aside class="notes"><p>The Lab 4.2 stretch vacuums a copy with zero retention to show what time travel loses. Lab 4.4 uses the same operation for a reason.</p></aside>
+</section>
+
+<section class="slide" id="check-delta" data-label="Checkpoint" data-lo="LO6" data-minutes="3" data-n="21" data-session="2">
+  <div class="kicker">Checkpoint</div>
+  <h2>Can version 3 still be read?</h2>
+  <div class="quiz" data-type="single" data-lo="LO6" data-id="check-delta-q1">
+    <p class="lead">The stock table is at version 12. Version 10 was a compaction. Nobody has vacuumed. An auditor asks for the table as it was at version 3.</p>
+    <div class="opts">
+      <div class="opt" data-ok data-k="A">Yes: its files are marked removed in the log but are still on disk</div>
+      <div class="opt" data-why="Compaction marks files removed in a new commit; it deletes nothing" data-k="B">No: compaction deleted the old files</div>
+      <div class="opt" data-why="The log replays any version; versions are not limited to the last few" data-k="C">No: only the latest version is kept</div>
+      <div class="opt" data-why="Time travel needs no backup while the files exist" data-k="D">Only from a backup of the folder</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Removing a file from a version is a log entry; only vacuum deletes files from disk.</div>
+  </div>
+  <aside class="notes"><p>Answer: yes. Follow-up: what would make it impossible? A vacuum after the retention period.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-4-2" data-auto="lab" data-lab="4.2" data-minutes="30" data-label="Lab 4.2" data-n="22" data-session="2">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 4.2 · 30 min</div><h2>The mart as a Delta table</h2><p class="lead small">Addition to the entry's lab lines: write the order-line fact to Delta Lake, add March with a new column, read an earlier version, compact the small files and read the table's history.</p><a class="nb" href="../labs/D4_2.ipynb">D4_2.ipynb</a></div><ul class="checklist"><li>Write January and February <span class="min">5 min</span></li><li>Add March with the new channel column <span class="min">7 min</span></li><li>Read version 0 and the latest version <span class="min">6 min</span></li><li>Compact and compare file counts <span class="min">7 min</span></li><li>Read the history and explain each commit <span class="min">5 min</span></li><li class="stretch">✱ Stretch: Vacuum a copy with zero retention and show what time travel loses.</li></ul></div>
+  <aside class="notes"><p>The March append fails first on purpose: make sure they read the error. Before step 4 ask them to predict the number of files after compaction.</p></aside>
+</section>
+
+<!-- ======================= SESSION 3 ======================= -->
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1" data-n="23">
+  <div class="kicker">Session 3</div>
+  <h1>Catalogues and multi-engine reads</h1>
+  <ul class="bullets outcomes"><li>Explain what a catalogue adds to a table format</li><li>Recover a failed run by re-running an idempotent pipeline</li><li>Read a snapshot from a second engine through the table's log</li></ul>
+  <div class="sess-no">03</div>
+</section>
+
+<section class="slide" id="debrief-4-2" data-lo="LO6" data-label="Debrief 4.2" data-minutes="2" data-n="24" data-session="3">
+  <div class="kicker">Debrief of Lab 4.2</div>
+  <h2>Eleven commits, eleven files compacted to three, version 0 still readable</h2>
+  <ul class="bullets">
+    <li>Nine weekly appends, one append with a new column, one compaction.</li>
+    <li>January rows in the latest version have no channel: their files never had one.</li>
+    <li>On a vacuumed copy, version 0 could no longer be read.</li>
+  </ul>
+  <aside class="notes"><p>From the Lab 4.2 solution run. File counts depend on how weeks fall across months, so a participant's numbers may differ if they grouped by another week start.</p></aside>
+</section>
+
+<section class="slide" id="catalogues" data-lo="LO6" data-label="Catalogues" data-minutes="4" data-n="25" data-session="3">
+  <div class="kicker">Catalogues</div>
+  <h2>A catalogue gives tables names, owners and permissions across engines</h2>
+  <table class="t small">
+    <tr><th>Without a catalogue</th><th>With one</th></tr>
+    <tr><td>Readers need the folder's address</td><td>Readers ask for <code>finance.fct_order_line</code></td></tr>
+    <tr><td>Each engine has its own permissions, or none</td><td>One place grants and revokes access</td></tr>
+    <tr><td>Nobody knows which tables exist</td><td>Tables are listed with owners and descriptions</td></tr>
+  </table>
+  <aside class="notes"><p>Catalogue services exist for every open table format; this course does not run one, and Lab 4.3 reads the table by its folder and log. Say so plainly. Day 3's contract and classification are what a catalogue would display beside the table.</p></aside>
+</section>
+
+<section class="slide" id="multi-engine" data-lo="LO6" data-label="Several engines" data-minutes="3" data-n="26" data-session="3">
+  <div class="kicker">One copy, several engines</div>
+  <h2>Any engine that reads the log reads the same snapshot</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Writer</b>The pipeline commits version <i>n</i></div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Log</b>Lists version <i>n</i>'s files</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Readers</b>SQL engine, data frames, a notebook: the same rows</div>
+  </div>
+  <aside class="notes"><p>No copy per tool, no export step. The proof in Lab 4.3 is a fingerprint computed by a second engine that equals the warehouse's.</p></aside>
+</section>
+
+<section class="slide" id="mid-run-failure" data-lo="LO6" data-label="Failure" data-minutes="3" data-n="27" data-session="3">
+  <div class="kicker">Failure in the middle</div>
+  <h2>A run that stops half-way leaves some outputs new and some old</h2>
+  <p class="lead">The stock pipeline publishes week by week. A dropped connection after week 2 leaves week 1 new and weeks 2 and 3 from the night before. Readers see a mixture until something repairs it.</p>
+  <aside class="notes"><p>Do not describe the lab's own failure point; it is injected in the lab.</p></aside>
+</section>
+
+<section class="slide" id="recover-by-rerun" data-lo="LO6" data-label="Recover" data-minutes="3" data-n="28" data-session="3">
+  <div class="kicker">Recovery</div>
+  <h2>When every step is idempotent, recovery is running it again</h2>
+  <ul class="bullets">
+    <li>Sources rebuilt from the raw files, models rebuilt by dbt, each partition replaced whole.</li>
+    <li>No cleanup script, no manual delete, no "which rows did the failed run write?"</li>
+    <li>The run history keeps the failure on record beside the success.</li>
+  </ul>
+  <aside class="notes"><p>This is the payoff of Day 2: a load that can run twice makes a pipeline that recovers by re-running.</p></aside>
+</section>
+
+<section class="slide" id="prove-identity" data-lo="LO6" data-label="Proof" data-minutes="2" data-n="29" data-session="3">
+  <div class="kicker">Proof, not belief</div>
+  <h2>Compare fingerprints of the recovered table and a clean run</h2>
+  <pre class="code s" data-file="sql"><code class="language-sql"><span class="hljs-keyword">select</span> <span class="hljs-built_in">count</span>(<span class="hljs-operator">*</span>), <span class="hljs-built_in">sum</span>(units),
+       md5(string_agg(move_id <span class="hljs-operator">||</span> <span class="hljs-string">&#x27;|&#x27;</span> <span class="hljs-operator">||</span> units, <span class="hljs-string">&#x27;,&#x27;</span> <span class="hljs-keyword">order</span> <span class="hljs-keyword">by</span> move_id))
+<span class="hljs-keyword">from</span> stock_on_hand_weekly;</code></pre>
+  <aside class="notes"><p>Count, a sum and an ordered hash: equal on both sides means the same rows with the same values.</p></aside>
+</section>
+
+<section class="slide" id="retry-or-rerun" data-lo="LO6" data-label="Retry or re-run" data-minutes="2" data-n="30" data-session="3">
+  <div class="kicker">Two tools</div>
+  <h2>A retry absorbs a passing fault inside the run; a re-run repairs after it</h2>
+  <p class="lead">Both rely on the same property. A retry is cheaper and invisible to readers; a re-run is what is left when retries ran out.</p>
+  <aside class="notes"><p>Lab 4.3 does both and reads the step events of each.</p></aside>
+</section>
+
+<section class="slide" id="lab-4-3-brief" data-lo="LO6" data-label="Graded lab" data-minutes="2" data-n="31" data-session="3">
+  <div class="kicker">Lab 4.3, the graded lab</div>
+  <h2>Break the pipeline, recover it, and read the result from a second engine</h2>
+  <ul class="bullets">
+    <li>Evidence: the run history, two equal fingerprints, and a run log without any path of your computer.</li>
+    <li>Graded: your trainer marks the run and asks you to explain one step.</li>
+  </ul>
+  <aside class="notes"><p>Graded: mark the run in class and ask each participant to explain one step of their own code. No variant sheet is written yet (see the README, Assessment). The full pipeline takes about a minute per run on a laptop.</p></aside>
+</section>
+
+<section class="slide" id="check-recovery" data-lo="LO6" data-minutes="3" data-n="32" data-session="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What proves the recovery worked?</h2>
+  <div class="quiz" data-type="single" data-lo="LO6" data-id="check-recovery-q1">
+    <p class="lead">The stock pipeline failed half-way last night and succeeded on a re-run this morning.</p>
+    <div class="opts">
+      <div class="opt" data-why="Success means no step raised an error, not that the table is right" data-k="A">The second run's status is SUCCESS</div>
+      <div class="opt" data-why="Counts match when rows are wrong in value; a sum and a hash are needed too" data-k="B">The row count equals yesterday's</div>
+      <div class="opt" data-ok data-k="C">The table's fingerprint equals a clean run's on the same inputs</div>
+      <div class="opt" data-why="Time says when it ran, not what it wrote" data-k="D">The table's last commit is after the failure</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Only a comparison of content with a known-good result shows the table is what a clean run would produce.</div>
+  </div>
+  <aside class="notes"><p>Answer: the fingerprint. The status is necessary, not sufficient.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-4-3" data-auto="lab" data-lab="4.3" data-minutes="45" data-label="Lab 4.3" data-n="33" data-session="3">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 4.3 · 45 min</div><h2>Orchestrate, fail, retry and read from a second engine</h2><p class="lead small">Entry lab, graded: run the pipeline as assets, fail it mid-publish, recover by re-running, retry inside one run, and read the Delta snapshot from DuckDB through the log.</p><a class="nb" href="../labs/D4_3.ipynb">D4_3.ipynb</a></div><ul class="checklist"><li>Run once and take the table's fingerprint <span class="min">8 min</span></li><li>Fail it while February is published; read the history <span class="min">6 min</span></li><li>Re-run and prove the table equals the clean run <span class="min">8 min</span></li><li>Absorb the same failure with a retry policy <span class="min">5 min</span></li><li>Replay the Delta log; read a snapshot with DuckDB <span class="min">14 min</span></li><li>Write the run log for the assessor <span class="min">4 min</span></li><li class="stretch">✱ Stretch: Compact the table; the second engine still reads the same figures at both versions.</li></ul></div>
+  <aside class="notes"><p>Graded. The log replay (step 5) is the longest step: remind them a version is the files added and not yet removed in commits 0 to n. The run log must carry relative paths only; the notebook checks it.</p></aside>
+</section>
+
+<!-- ======================= SESSION 4 ======================= -->
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1" data-n="34">
+  <div class="kicker">Session 4</div>
+  <h1>Erasure through history and snapshots</h1>
+  <ul class="bullets outcomes"><li>Find every place a customer's data survives: history rows, served tables and snapshots</li><li>Erase a customer so that time travel cannot bring them back</li><li>Record the erasure without recording the personal data</li></ul>
+  <div class="sess-no">04</div>
+</section>
+
+<section class="slide" id="debrief-4-3" data-lo="LO6" data-label="Debrief 4.3" data-minutes="2" data-n="35" data-session="4">
+  <div class="kicker">Debrief of Lab 4.3</div>
+  <h2>Failure, re-run, retry: the same 10,915 rows every time</h2>
+  <ul class="bullets">
+    <li>Runs: success, failure, success, success (the last with a retry inside it).</li>
+    <li>DuckDB read the snapshot from the log, with the same fingerprint as the warehouse.</li>
+  </ul>
+  <aside class="notes"><p>From the Lab 4.3 solution run. The capstone asks for exactly this evidence for the participant's own pipeline.</p></aside>
+</section>
+
+<section class="slide" id="where-it-survives" data-lo="LO5" data-label="Where data survives" data-minutes="3" data-n="36" data-session="4">
+  <div class="kicker">Built to remember</div>
+  <h2>History and snapshots keep a person's data in places a DELETE does not reach</h2>
+  <ul class="bullets">
+    <li>Type 2 history rows: every version of the record.</li>
+    <li>Tables rebuilt from those rows: dimensions, facts, marts.</li>
+    <li>Every table version that time travel can still read.</li>
+    <li>The raw files the pipeline rebuilds from.</li>
+  </ul>
+  <aside class="notes"><p>The visitor log from Day 2 as the example: a visitor appears in the raw log files, the cleaned visits, the weekly visit counts and every snapshot of them.</p></aside>
+</section>
+
+<section class="slide" id="destruction" data-lo="LO5" data-label="Destruction" data-minutes="3" data-n="37" data-session="4">
+  <div class="kicker">What the law asks</div>
+  <h2>Destruction makes data unreadable and irretrievable, or the person unidentifiable</h2>
+  <ul class="bullets">
+    <li>PDPL Article 1 defines destruction in those terms.</li>
+    <li>Article 4 gives the data subject the right to request destruction, in the cases it sets out.</li>
+    <li>Articles 11 and 18 require destruction when the data is no longer needed for its purpose.</li>
+  </ul>
+  <div class="callout note mt"><b>The company's own procedure.</b> How a request is carried out in a pipeline is the company's rule, approved by its data protection officer.</div>
+  <aside class="notes"><p>Quoted from the English text of the PDPL read for this course. NDMO's personal data protection standards list the right to erasure among data subject rights (PDP.4.2). The procedure in Lab 4.4 is this course's, labelled as such.</p></aside>
+</section>
+
+<section class="slide" id="delete-then-vacuum" data-lo="LO6" data-label="Delete and vacuum" data-minutes="3" data-n="38" data-session="4">
+  <div class="kicker">In a table format</div>
+  <h2>Delete makes a new version without the rows; vacuum removes the old files</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Delete or unlink</b>New version: the person gone from it</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>Time travel</b>Old versions still return them</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Vacuum</b>Old files deleted; old versions unreadable</div>
+  </div>
+  <aside class="notes"><p>Vacuum ends time travel for everyone, so it is a decision with an owner. Do not say what else the lab finds; let them discover it.</p></aside>
+</section>
+
+<section class="slide" id="erasure-record" data-lo="LO5" data-label="The record" data-minutes="2" data-n="39" data-session="4">
+  <div class="kicker">Proving it was done</div>
+  <h2>Record the erasure without recording the person</h2>
+  <p class="lead">A request reference, the date, who approved and who carried it out, the places processed with row counts, the table versions removed, and what remains to do. No code, no pseudonym, no key.</p>
+  <aside class="notes"><p>The link from the reference to the person lives in the privacy team's own system, with the approval. The record in the pipeline only proves the work.</p></aside>
+</section>
+
+<section class="slide" id="check-erasure" data-lo="LO5" data-minutes="3" data-n="40" data-session="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Is the visitor erased?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5" data-id="check-erasure-q1">
+    <p class="lead">A visitor asked for destruction. The team deleted their rows from the visits table (a Delta table) and from the visit-count mart. Nothing else was done.</p>
+    <div class="opts">
+      <div class="opt" data-why="The latest version is clean, but older versions still return the rows" data-k="A">Yes: the latest versions hold no rows of theirs</div>
+      <div class="opt" data-ok data-k="B">No: time travel still returns them until the old files are vacuumed</div>
+      <div class="opt" data-why="Deleting the visits outright is not required; unlinking the person is" data-k="C">No: every visit they made must also be removed from the counts</div>
+      <div class="opt" data-why="A record is required, but it is not what makes the data irretrievable" data-k="D">Yes, once an erasure record is written</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Older versions still reference files that hold the rows; they are readable until vacuum removes those files.</div>
+  </div>
+  <aside class="notes"><p>Answer: not yet. Ask what else could still hold the visitor: the raw files and any history rows.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-4-4" data-auto="lab" data-lab="4.4" data-minutes="30" data-label="Lab 4.4" data-n="41" data-session="4">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 4.4 · 30 min</div><h2>Erase one customer everywhere</h2><p class="lead small">Addition to the entry's lab lines: a sole-trader customer asks for destruction of their data; remove them from history rows and served tables, vacuum the Delta table so no snapshot returns them, and write an erasure record that holds no personal data.</p><a class="nb" href="../labs/D4_4.ipynb">D4_4.ipynb</a></div><ul class="checklist"><li>List every table and snapshot that holds the customer <span class="min">6 min</span></li><li>Delete from history rows and served tables <span class="min">6 min</span></li><li>Unlink them in the Delta table; time travel still finds them <span class="min">5 min</span></li><li>Vacuum and prove no version returns them <span class="min">8 min</span></li><li>Write the erasure record <span class="min">5 min</span></li><li class="stretch">✱ Stretch: Say what happens to the raw extracts, and draft the rule the data protection officer should approve.</li></ul></div>
+  <aside class="notes"><p>The customer is found by the keyed pseudonym; the code never appears in the warehouse. Watch for participants deleting the order lines themselves; the request is about the person, not the company's sales. The last cell's number (log statistics) is a discussion point.</p></aside>
+</section>
+
+<section class="slide" id="debrief-4-4" data-lo="LO5" data-label="Debrief 4.4" data-minutes="2" data-n="42" data-session="4">
+  <div class="kicker">Debrief of Lab 4.4</div>
+  <h2>Gone from every table and version, but not yet from the raw files or the log</h2>
+  <ul class="bullets">
+    <li>The nightly rebuild from the raw customer file brought the customer back.</li>
+    <li>Two log files still held a version key in their file statistics.</li>
+    <li>Both belong in the procedure the data protection officer approves.</li>
+  </ul>
+  <aside class="notes"><p>From the Lab 4.4 solution run. The capstone README must say how erasure reaches the raw zone: rewrite the raw files, or a suppression list every rebuild applies.</p></aside>
+</section>
+
+<section class="slide" id="capstone-brief" data-label="Capstone" data-minutes="3" data-n="43" data-session="4">
+  <div class="kicker">Capstone</div>
+  <h2>A new quarter, your own pipeline, re-run by the assessor from a clean checkout</h2>
+  <div class="cols cols-2">
+    <ul class="bullets small">
+      <li>Starter data in <code>labs/capstone/</code>: a new quarter with its own planted problems.</li>
+      <li>Any AI tool is allowed; you review and defend what it wrote.</li>
+      <li>Submission: a public GitHub repository, one per participant.</li>
+    </ul>
+    <ul class="bullets small">
+      <li>Defence: 5 minutes of talk, 5 of questions, with a live repair of a failure the assessor injects.</li>
+      <li>The rubric is on the course page.</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>Walk through the rubric on the course page. Self-study tonight: plan the capstone (60 minutes) and start the tracked build. Remind them that run times in the README say the machine.</p></aside>
+</section>
+
+<section class="slide" id="wrap-up" data-minutes="2" data-n="44" data-session="4">
+  <div class="kicker">Day 4 · wrap-up</div>
+  <h2>Three things to keep</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Recover by re-running</h4><p class="small mb0">Idempotent steps turn failures into re-runs, proved by fingerprints.</p></div>
+    <div class="card c-coral"><h4>Tables, not folders</h4><p class="small mb0">A log of commits gives versions, schemas and readers that agree.</p></div>
+    <div class="card c-purple"><h4>History has a cost</h4><p class="small mb0">Erasure reaches history, snapshots and raw files, by procedure.</p></div>
+  </div>
+  <aside class="notes"><p>Ask each participant for the one thing they will do first in the capstone.</p></aside>
+</section>
+
+<section class="slide dark" id="next" data-label="Next" data-minutes="1" data-n="45" data-session="4">
+  <div class="kicker">Next</div>
+  <h2>Capstone: the margin mart, re-run and defended</h2>
+  <p class="lead">Build it, run it twice, break it, defend it.</p>
+  <aside class="notes"><p>The capstone day starts with a short opening and preparation time, then the defences.</p></aside>
+</section>
+</div>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:20:49Z","version":"2027.1.0","commit":"b2439be"},"course":{"id":"dev-dat-201","code":"DEV-DAT-201","title":"Modern Data Engineering","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-201/","repo":"SDAIAAcademy/dev-dat-201","home":"../index.html"},"deck":{"id":"day4","kind":"day","day":4,"label":"Day 4","title":"Orchestration and table formats","prev":"day3.html","next":"capstone.html","md":"day4.md","alt":{}},"sessions":[{"n":1,"label":"Session 1","title":"Retries, backfills and data-aware scheduling","slide":"s1","outcomes":["Express a pipeline as assets with dependencies","Backfill selected partitions after a late correction","Run work when its inputs change, not on a clock alone"],"minutes":60,"lab":{"id":"4.1","title":"Monthly partitions and a one-month backfill","minutes":30,"href":"../labs/D4_1.ipynb"}},{"n":2,"label":"Session 2","title":"Snapshots, schema evolution, time travel and compaction","slide":"s2","outcomes":["Explain how a table format turns files into versioned snapshots","Evolve a table's schema without rewriting old files","Query an earlier version and compact small files"],"minutes":55,"lab":{"id":"4.2","title":"The mart as a Delta table","minutes":30,"href":"../labs/D4_2.ipynb"}},{"n":3,"label":"Session 3","title":"Catalogues and multi-engine reads","slide":"s3","outcomes":["Explain what a catalogue adds to a table format","Recover a failed run by re-running an idempotent pipeline","Read a snapshot from a second engine through the table's log"],"minutes":70,"lab":{"id":"4.3","title":"Orchestrate, fail, retry and read from a second engine","minutes":45,"href":"../labs/D4_3.ipynb"}},{"n":4,"label":"Session 4","title":"Erasure through history and snapshots","slide":"s4","outcomes":["Find every place a customer's data survives: history rows, served tables and snapshots","Erase a customer so that time travel cannot bring them back","Record the erasure without recording the personal data"],"minutes":55,"lab":{"id":"4.4","title":"Erase one customer everywhere","minutes":30,"href":"../labs/D4_4.ipynb"}}],"slides":[{"id":"title","n":1,"title":"Orchestration and table formats","kind":"title","session":0,"hash":"d7d03a15","md":"#### [day4#title] Orchestration and table formats\n\n*SDAIA Academy · Modern Data Engineering*\n\nDay 4: A pipeline that recovers by running again, into tables a second engine reads\n\nAI Engineering Track · 4 teaching days + capstone day · 4 sessions · 4 labs · DEV-DAT-201","notes":"Day 4 makes the pipeline run on its own, publish to an open table format and survive failure; it ends with an erasure request and the capstone brief. Lab 4.3 is graded.","minutes":2,"lo":[]},{"id":"agenda","n":2,"title":"Orchestration and table formats","kind":"content","session":0,"hash":"a254dd76","md":"#### [day4#agenda] Orchestration and table formats\n\n*Today*\n\n- **Session 1 · Retries, backfills and data-aware scheduling**: Assets with dependencies, partitions you can backfill, and runs triggered by changed inputs\n- **Session 2 · Snapshots, schema evolution, time travel and compaction**: Files plus a transaction log make a table: versions, new columns, reads of the past and fewer small files\n- **Session 3 · Catalogues and multi-engine reads**: One table, several engines: a catalogue names it, the log defines each snapshot, and a failed run is repaired by running again\n- **Session 4 · Erasure through history and snapshots**: A deleted customer must leave the served tables, the history rows and every snapshot kept for time travel","notes":"","minutes":1,"lo":[]},{"id":"check-review-day3","n":3,"title":"Which change can ship under contract version 1?","kind":"quiz","session":0,"hash":"2fab14da","md":"#### [day4#check-review-day3] Which change can ship under contract version 1?\n\n*Review of Day 3*\n\n**Question:** The stock-on-hand contract (1.0.0) promises `stock_date` DATE, `item_code` VARCHAR and `units` INTEGER.\n\n- A. Rename item_code to sku\n- B. Add a column reorder_level\n- C. Make units DECIMAL(12,3)\n- D. Store stock_date as text 'YYYY-MM-DD'","notes":"Answer: add a column. Everything else needs a new major version, served beside the old one for a while.","minutes":3,"lo":["LO5"]},{"id":"s1","n":4,"title":"Retries, backfills and data-aware scheduling","kind":"section","session":1,"hash":"53fc55cd","md":"#### [day4#s1] Retries, backfills and data-aware scheduling\n\n*Session 1*\n\n- Express a pipeline as assets with dependencies\n- Backfill selected partitions after a late correction\n- Run work when its inputs change, not on a clock alone","notes":"","minutes":1,"lo":["LO6"]},{"id":"why-orchestrate","n":5,"title":"An orchestrator knows what depends on what, what ran and what failed","kind":"content","session":1,"hash":"06c652e3","md":"#### [day4#why-orchestrate] An orchestrator knows what depends on what, what ran and what failed\n\n*Beyond a timetable*\n\n- **A clock alone.** Runs each script at a time. Does not know that the mart needs the sources first, or that last night's run failed half-way.\n- **An orchestrator.** Runs steps in dependency order, records every run and its outputs, retries, and backfills the parts that need it.","notes":"The labs use Dagster because it models data assets directly and runs in-process in a notebook. The ideas carry to other orchestrators. Sources: Dagster documentation, assets.","minutes":3,"lo":["LO6"]},{"id":"assets","n":6,"title":"Declare the tables you want; dependencies follow from what each one reads","kind":"content","session":1,"hash":"5c5095b5","md":"#### [day4#assets] Declare the tables you want; dependencies follow from what each one reads\n\n*Software-defined assets*\n\n```python\n# file: python · the stock pipeline, a parallel example\nimport dagster as dg\n\n@dg.asset\ndef stock_movements() -> None: ...            # load the warehouse files\n\n@dg.asset(deps=[stock_movements])\ndef stock_on_hand_daily() -> None: ...        # rebuild the daily table\n\ndg.materialize([stock_movements, stock_on_hand_daily])\n```","notes":"An asset is a table (or file) and the function that produces it. The orchestrator stores each materialisation with its metadata: row counts, fingerprints, versions. That record is what later decisions read.","minutes":4,"lo":["LO6"]},{"id":"partitions","n":7,"title":"One asset, one partition per period, each materialised on its own","kind":"content","session":1,"hash":"41444015","md":"#### [day4#partitions] One asset, one partition per period, each materialised on its own\n\n*Partitions*\n\n```python\n# file: python\nweeks = dg.StaticPartitionsDefinition([\"2025-W01\", \"2025-W02\", \"2025-W03\"])\n\n@dg.asset(partitions_def=weeks)\ndef stock_on_hand_weekly(context) -> None:\n    week = context.partition_key      # replace this week only\n    ...\n```\n\n- Partition by the business date, so a late record lands in the period it belongs to.\n- Each partition is replaced as a whole, so re-running one is safe.","notes":"Time-window partitions (daily, weekly, monthly) exist too; static ones keep the example short. Day 1's partitioned files and these partitions are the same idea at two levels.","minutes":4,"lo":["LO6"]},{"id":"retries","n":8,"title":"A retry is only safe when the step is idempotent","kind":"content","session":1,"hash":"d33fa12e","md":"#### [day4#retries] A retry is only safe when the step is idempotent\n\n*Retries*\n\n```python\n# file: python\n@dg.asset(retry_policy=dg.RetryPolicy(max_retries=2, delay=30))\ndef stock_movements() -> None: ...\n```\n\n- Transient faults (a dropped connection, a busy API) pass on the second try.\n- A step that appends on every attempt turns each retry into duplicates.","notes":"Retries hide transient faults; they do not fix wrong code. Put a limit and a delay on them, and watch for steps that retry every night.","minutes":3,"lo":["LO6"]},{"id":"backfill","n":9,"title":"Re-run the partitions whose inputs changed, not the whole history","kind":"content","session":1,"hash":"37b21365","md":"#### [day4#backfill] Re-run the partitions whose inputs changed, not the whole history\n\n*Backfills*\n\n1. **Record** a fingerprint of each partition's input at materialisation\n2. **Compare** with the input now\n3. **Backfill** the partitions that differ","notes":"A fingerprint is a hash of exactly what the partition is computed from. Times of last runs say nothing about whether data changed. The lab computes and compares them itself.","minutes":3,"lo":["LO6"]},{"id":"data-aware","n":10,"title":"Run when the inputs change, not only when the clock says","kind":"content","session":1,"hash":"3702f48f","md":"#### [day4#data-aware] Run when the inputs change, not only when the clock says\n\n*Data-aware scheduling*\n\n- **Sensors** watch something outside (a new file, a source's watermark) and start a run.\n- **Automation conditions** materialise an asset when its upstream assets were updated.\n- A schedule remains as the safety net: the latest time a run must have happened.","notes":"The trading company's weekly extract arriving on a different day each week is the classic case for a sensor. Sources: Dagster documentation, sensors and declarative automation.","minutes":3,"lo":["LO6"]},{"id":"check-backfill","n":11,"title":"What should the backfill run?","kind":"quiz","session":1,"hash":"f7fbc105","md":"#### [day4#check-backfill] What should the backfill run?\n\n*Checkpoint*\n\n**Question:** The weekly stock asset has partitions W01 to W12. A corrected count for W03 arrived today, in today's file. Fingerprints: W03 differs from its last materialisation, all others match.\n\n- A. All twelve weeks, to be safe\n- B. This week's partition, W12\n- C. W03 and every week after it\n- D. W03 only","notes":"Answer: W03 only. If stock on hand were cumulative across weeks, later weeks would depend on W03 too: that is when \"and every week after\" is right. Ask the room which design they have.","minutes":3,"lo":["LO6"]},{"id":"lab-4-1","n":12,"title":"Monthly partitions and a one-month backfill","kind":"lab","session":1,"hash":"8cb6e1c1","md":"#### [day4#lab-4-1] Monthly partitions and a one-month backfill\n\nLab 4.1 · 30 min\n\nAddition to the entry's lab lines: define the monthly margin as a partitioned asset, materialise the quarter, apply a late correction to January and backfill only the months whose inputs changed.\n\n[D4_1.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D4_1.ipynb)\n\n- [ ] Define the monthly partitioned asset (7 min)\n- [ ] Materialise three months and read their metadata (6 min)\n- [ ] Apply the late correction (4 min)\n- [ ] Find the months whose input fingerprint changed (7 min)\n- [ ] Backfill those months only (6 min)\n- [ ] ✱ Stretch: Add a retry policy with a delay and show its events in the run's log.","notes":"Dagster runs in-process; each lab keeps its run storage in its own work folder. The asset body is the exercise; the decorator is given. In step 4 make sure they compare with the recorded fingerprint, not with a freshly computed one.","minutes":30,"lo":[]},{"id":"s2","n":13,"title":"Snapshots, schema evolution, time travel and compaction","kind":"section","session":2,"hash":"df1079e0","md":"#### [day4#s2] Snapshots, schema evolution, time travel and compaction\n\n*Session 2*\n\n- Explain how a table format turns files into versioned snapshots\n- Evolve a table's schema without rewriting old files\n- Query an earlier version and compact small files","notes":"","minutes":1,"lo":["LO6"]},{"id":"debrief-4-1","n":14,"title":"One correction, one month backfilled, two months untouched","kind":"content","session":2,"hash":"86298bc2","md":"#### [day4#debrief-4-1] One correction, one month backfilled, two months untouched\n\n*Debrief of Lab 4.1*\n\n| Month | Materialisations | Lines after |\n| --- | --- | --- |\n| 2026-01 | 2 | 3,380 |\n| 2026-02 | 1 | 3,176 |\n| 2026-03 | 1 | 3,746 |","notes":"From the Lab 4.1 solution run: a January line returned in April moved January from 3,381 to 3,380 completed lines; only January's fingerprint changed.","minutes":2,"lo":["LO6"]},{"id":"files-not-tables","n":15,"title":"A folder of files has no versions, no schema and no safe concurrent writes","kind":"content","session":2,"hash":"4de8c6d2","md":"#### [day4#files-not-tables] A folder of files has no versions, no schema and no safe concurrent writes\n\n*The lake's problem*\n\n- A reader during a write sees half the new files.\n- Nobody can say which files made up yesterday's table.\n- A file with an extra column is just another file.","notes":"This is why Day 1's lake shape needed a fourth shape. Open table formats (Delta Lake, Apache Iceberg, Apache Hudi) add a transaction log over the files.","minutes":3,"lo":["LO6"]},{"id":"transaction-log","n":16,"title":"Each commit is a numbered JSON file listing files added and removed","kind":"content","session":2,"hash":"851460be","md":"#### [day4#transaction-log] Each commit is a numbered JSON file listing files added and removed\n\n*Delta Lake's transaction log*\n\n```bash\n# file: stock/_delta_log/\n00000000000000000000.json   add part-a.parquet\n00000000000000000001.json   add part-b.parquet\n00000000000000000002.json   remove part-a, part-b\n                            add part-c.parquet\n```\n\n- Version *n* = replay commits 0 to *n*: the files added and not yet removed.\n- A commit appears whole or not at all, so readers never see half a write.\n- The log also holds the schema and per-file statistics.","notes":"Participants replay this log by hand in Lab 4.3 and read the table with a second engine that way. Sources: Delta Lake protocol (delta-io/delta, PROTOCOL.md).","minutes":4,"lo":["LO6"]},{"id":"schema-evolution","n":17,"title":"The table's schema grows by a commit; old files are never rewritten","kind":"content","session":2,"hash":"a94608a5","md":"#### [day4#schema-evolution] The table's schema grows by a commit; old files are never rewritten\n\n*Schema evolution*\n\nA write with a new column is refused unless the writer allows the schema to merge. After that, rows from older files read the new column as NULL, which is true: they never had it.","notes":"Day 2's drift policy again, now enforced by the table itself. Removing or retyping a column is a different, rarer operation and breaks readers, as the contract on Day 3 showed.","minutes":3,"lo":["LO6"]},{"id":"time-travel","n":18,"title":"Any version whose files still exist can be read again","kind":"content","session":2,"hash":"bc8d6bb9","md":"#### [day4#time-travel] Any version whose files still exist can be read again\n\n*Time travel*\n\n```python\n# file: python · stock table\nfrom deltalake import DeltaTable\nDeltaTable(\"lake/stock\").version()                       # latest, for example 12\nDeltaTable(\"lake/stock\", version=3).to_pyarrow_table()   # as it was at version 3\n```","notes":"Used for audits (\"what did the report show on the 5th?\"), for reproducing a model run, and for rolling back a bad write. It is also why erasure needs more than a DELETE: Session 4.","minutes":3,"lo":["LO6"]},{"id":"compaction","n":19,"title":"Frequent small writes leave many small files; compaction rewrites them into few","kind":"content","session":2,"hash":"a98589a5","md":"#### [day4#compaction] Frequent small writes leave many small files; compaction rewrites them into few\n\n*Small files*\n\n- Each file costs an open and a footer read; thousands of tiny files are slow.\n- Compaction is a commit: new large files added, small ones removed, rows unchanged.\n- The removed files stay on disk for time travel until a vacuum.","notes":"The lab writes January and February week by week, then compacts. Ask them to predict the file counts before they run it.","minutes":3,"lo":["LO6"]},{"id":"vacuum","n":20,"title":"Vacuum deletes files no longer in the table once they are older than the retention","kind":"content","session":2,"hash":"af433515","md":"#### [day4#vacuum] Vacuum deletes files no longer in the table once they are older than the retention\n\n*Vacuum and retention*\n\n- It frees storage, and ends time travel to the versions that needed those files.\n- A retention period (a week by default) protects readers that are still running.\n- Zero retention needs the safety check switched off, on purpose.","notes":"The Lab 4.2 stretch vacuums a copy with zero retention to show what time travel loses. Lab 4.4 uses the same operation for a reason.","minutes":3,"lo":["LO6"]},{"id":"check-delta","n":21,"title":"Can version 3 still be read?","kind":"quiz","session":2,"hash":"75c5c4ba","md":"#### [day4#check-delta] Can version 3 still be read?\n\n*Checkpoint*\n\n**Question:** The stock table is at version 12. Version 10 was a compaction. Nobody has vacuumed. An auditor asks for the table as it was at version 3.\n\n- A. Yes: its files are marked removed in the log but are still on disk\n- B. No: compaction deleted the old files\n- C. No: only the latest version is kept\n- D. Only from a backup of the folder","notes":"Answer: yes. Follow-up: what would make it impossible? A vacuum after the retention period.","minutes":3,"lo":["LO6"]},{"id":"lab-4-2","n":22,"title":"The mart as a Delta table","kind":"lab","session":2,"hash":"07135a71","md":"#### [day4#lab-4-2] The mart as a Delta table\n\nLab 4.2 · 30 min\n\nAddition to the entry's lab lines: write the order-line fact to Delta Lake, add March with a new column, read an earlier version, compact the small files and read the table's history.\n\n[D4_2.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D4_2.ipynb)\n\n- [ ] Write January and February (5 min)\n- [ ] Add March with the new channel column (7 min)\n- [ ] Read version 0 and the latest version (6 min)\n- [ ] Compact and compare file counts (7 min)\n- [ ] Read the history and explain each commit (5 min)\n- [ ] ✱ Stretch: Vacuum a copy with zero retention and show what time travel loses.","notes":"The March append fails first on purpose: make sure they read the error. Before step 4 ask them to predict the number of files after compaction.","minutes":30,"lo":[]},{"id":"s3","n":23,"title":"Catalogues and multi-engine reads","kind":"section","session":3,"hash":"b55f91d0","md":"#### [day4#s3] Catalogues and multi-engine reads\n\n*Session 3*\n\n- Explain what a catalogue adds to a table format\n- Recover a failed run by re-running an idempotent pipeline\n- Read a snapshot from a second engine through the table's log","notes":"","minutes":1,"lo":["LO6"]},{"id":"debrief-4-2","n":24,"title":"Eleven commits, eleven files compacted to three, version 0 still readable","kind":"content","session":3,"hash":"ed5a171f","md":"#### [day4#debrief-4-2] Eleven commits, eleven files compacted to three, version 0 still readable\n\n*Debrief of Lab 4.2*\n\n- Nine weekly appends, one append with a new column, one compaction.\n- January rows in the latest version have no channel: their files never had one.\n- On a vacuumed copy, version 0 could no longer be read.","notes":"From the Lab 4.2 solution run. File counts depend on how weeks fall across months, so a participant's numbers may differ if they grouped by another week start.","minutes":2,"lo":["LO6"]},{"id":"catalogues","n":25,"title":"A catalogue gives tables names, owners and permissions across engines","kind":"content","session":3,"hash":"6e4a0753","md":"#### [day4#catalogues] A catalogue gives tables names, owners and permissions across engines\n\n*Catalogues*\n\n| Without a catalogue | With one |\n| --- | --- |\n| Readers need the folder's address | Readers ask for `finance.fct_order_line` |\n| Each engine has its own permissions, or none | One place grants and revokes access |\n| Nobody knows which tables exist | Tables are listed with owners and descriptions |","notes":"Catalogue services exist for every open table format; this course does not run one, and Lab 4.3 reads the table by its folder and log. Say so plainly. Day 3's contract and classification are what a catalogue would display beside the table.","minutes":4,"lo":["LO6"]},{"id":"multi-engine","n":26,"title":"Any engine that reads the log reads the same snapshot","kind":"content","session":3,"hash":"4c140d16","md":"#### [day4#multi-engine] Any engine that reads the log reads the same snapshot\n\n*One copy, several engines*\n\n1. **Writer** The pipeline commits version *n*\n2. **Log** Lists version *n*'s files\n3. **Readers** SQL engine, data frames, a notebook: the same rows","notes":"No copy per tool, no export step. The proof in Lab 4.3 is a fingerprint computed by a second engine that equals the warehouse's.","minutes":3,"lo":["LO6"]},{"id":"mid-run-failure","n":27,"title":"A run that stops half-way leaves some outputs new and some old","kind":"content","session":3,"hash":"34e65a8d","md":"#### [day4#mid-run-failure] A run that stops half-way leaves some outputs new and some old\n\n*Failure in the middle*\n\nThe stock pipeline publishes week by week. A dropped connection after week 2 leaves week 1 new and weeks 2 and 3 from the night before. Readers see a mixture until something repairs it.","notes":"Do not describe the lab's own failure point; it is injected in the lab.","minutes":3,"lo":["LO6"]},{"id":"recover-by-rerun","n":28,"title":"When every step is idempotent, recovery is running it again","kind":"content","session":3,"hash":"cf3d9820","md":"#### [day4#recover-by-rerun] When every step is idempotent, recovery is running it again\n\n*Recovery*\n\n- Sources rebuilt from the raw files, models rebuilt by dbt, each partition replaced whole.\n- No cleanup script, no manual delete, no \"which rows did the failed run write?\"\n- The run history keeps the failure on record beside the success.","notes":"This is the payoff of Day 2: a load that can run twice makes a pipeline that recovers by re-running.","minutes":3,"lo":["LO6"]},{"id":"prove-identity","n":29,"title":"Compare fingerprints of the recovered table and a clean run","kind":"content","session":3,"hash":"6db3dfd7","md":"#### [day4#prove-identity] Compare fingerprints of the recovered table and a clean run\n\n*Proof, not belief*\n\n```sql\n-- file: sql\nselect count(*), sum(units),\n       md5(string_agg(move_id || '|' || units, ',' order by move_id))\nfrom stock_on_hand_weekly;\n```","notes":"Count, a sum and an ordered hash: equal on both sides means the same rows with the same values.","minutes":2,"lo":["LO6"]},{"id":"retry-or-rerun","n":30,"title":"A retry absorbs a passing fault inside the run; a re-run repairs after it","kind":"content","session":3,"hash":"be5493e0","md":"#### [day4#retry-or-rerun] A retry absorbs a passing fault inside the run; a re-run repairs after it\n\n*Two tools*\n\nBoth rely on the same property. A retry is cheaper and invisible to readers; a re-run is what is left when retries ran out.","notes":"Lab 4.3 does both and reads the step events of each.","minutes":2,"lo":["LO6"]},{"id":"lab-4-3-brief","n":31,"title":"Break the pipeline, recover it, and read the result from a second engine","kind":"content","session":3,"hash":"2edbfe9b","md":"#### [day4#lab-4-3-brief] Break the pipeline, recover it, and read the result from a second engine\n\n*Lab 4.3, the graded lab*\n\n- Evidence: the run history, two equal fingerprints, and a run log without any path of your computer.\n- Graded: your trainer marks the run and asks you to explain one step.","notes":"Graded: mark the run in class and ask each participant to explain one step of their own code. No variant sheet is written yet (see the README, Assessment). The full pipeline takes about a minute per run on a laptop.","minutes":2,"lo":["LO6"]},{"id":"check-recovery","n":32,"title":"What proves the recovery worked?","kind":"quiz","session":3,"hash":"4f26e250","md":"#### [day4#check-recovery] What proves the recovery worked?\n\n*Checkpoint*\n\n**Question:** The stock pipeline failed half-way last night and succeeded on a re-run this morning.\n\n- A. The second run's status is SUCCESS\n- B. The row count equals yesterday's\n- C. The table's fingerprint equals a clean run's on the same inputs\n- D. The table's last commit is after the failure","notes":"Answer: the fingerprint. The status is necessary, not sufficient.","minutes":3,"lo":["LO6"]},{"id":"lab-4-3","n":33,"title":"Orchestrate, fail, retry and read from a second engine","kind":"lab","session":3,"hash":"93638af7","md":"#### [day4#lab-4-3] Orchestrate, fail, retry and read from a second engine\n\nLab 4.3 · 45 min\n\nEntry lab, graded: run the pipeline as assets, fail it mid-publish, recover by re-running, retry inside one run, and read the Delta snapshot from DuckDB through the log.\n\n[D4_3.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D4_3.ipynb)\n\n- [ ] Run once and take the table's fingerprint (8 min)\n- [ ] Fail it while February is published; read the history (6 min)\n- [ ] Re-run and prove the table equals the clean run (8 min)\n- [ ] Absorb the same failure with a retry policy (5 min)\n- [ ] Replay the Delta log; read a snapshot with DuckDB (14 min)\n- [ ] Write the run log for the assessor (4 min)\n- [ ] ✱ Stretch: Compact the table; the second engine still reads the same figures at both versions.","notes":"Graded. The log replay (step 5) is the longest step: remind them a version is the files added and not yet removed in commits 0 to n. The run log must carry relative paths only; the notebook checks it.","minutes":45,"lo":[]},{"id":"s4","n":34,"title":"Erasure through history and snapshots","kind":"section","session":4,"hash":"65fde547","md":"#### [day4#s4] Erasure through history and snapshots\n\n*Session 4*\n\n- Find every place a customer's data survives: history rows, served tables and snapshots\n- Erase a customer so that time travel cannot bring them back\n- Record the erasure without recording the personal data","notes":"","minutes":1,"lo":["LO5","LO6"]},{"id":"debrief-4-3","n":35,"title":"Failure, re-run, retry: the same 10,915 rows every time","kind":"content","session":4,"hash":"3bc2bbff","md":"#### [day4#debrief-4-3] Failure, re-run, retry: the same 10,915 rows every time\n\n*Debrief of Lab 4.3*\n\n- Runs: success, failure, success, success (the last with a retry inside it).\n- DuckDB read the snapshot from the log, with the same fingerprint as the warehouse.","notes":"From the Lab 4.3 solution run. The capstone asks for exactly this evidence for the participant's own pipeline.","minutes":2,"lo":["LO6"]},{"id":"where-it-survives","n":36,"title":"History and snapshots keep a person's data in places a DELETE does not reach","kind":"content","session":4,"hash":"69e2c3c6","md":"#### [day4#where-it-survives] History and snapshots keep a person's data in places a DELETE does not reach\n\n*Built to remember*\n\n- Type 2 history rows: every version of the record.\n- Tables rebuilt from those rows: dimensions, facts, marts.\n- Every table version that time travel can still read.\n- The raw files the pipeline rebuilds from.","notes":"The visitor log from Day 2 as the example: a visitor appears in the raw log files, the cleaned visits, the weekly visit counts and every snapshot of them.","minutes":3,"lo":["LO5"]},{"id":"destruction","n":37,"title":"Destruction makes data unreadable and irretrievable, or the person unidentifiable","kind":"content","session":4,"hash":"26640267","md":"#### [day4#destruction] Destruction makes data unreadable and irretrievable, or the person unidentifiable\n\n*What the law asks*\n\n- PDPL Article 1 defines destruction in those terms.\n- Article 4 gives the data subject the right to request destruction, in the cases it sets out.\n- Articles 11 and 18 require destruction when the data is no longer needed for its purpose.\n\n> **The company's own procedure.** How a request is carried out in a pipeline is the company's rule, approved by its data protection officer.","notes":"Quoted from the English text of the PDPL read for this course. NDMO's personal data protection standards list the right to erasure among data subject rights (PDP.4.2). The procedure in Lab 4.4 is this course's, labelled as such.","minutes":3,"lo":["LO5"]},{"id":"delete-then-vacuum","n":38,"title":"Delete makes a new version without the rows; vacuum removes the old files","kind":"content","session":4,"hash":"a760e835","md":"#### [day4#delete-then-vacuum] Delete makes a new version without the rows; vacuum removes the old files\n\n*In a table format*\n\n1. **Delete or unlink** New version: the person gone from it\n2. **Time travel** Old versions still return them\n3. **Vacuum** Old files deleted; old versions unreadable","notes":"Vacuum ends time travel for everyone, so it is a decision with an owner. Do not say what else the lab finds; let them discover it.","minutes":3,"lo":["LO6"]},{"id":"erasure-record","n":39,"title":"Record the erasure without recording the person","kind":"content","session":4,"hash":"8b9156db","md":"#### [day4#erasure-record] Record the erasure without recording the person\n\n*Proving it was done*\n\nA request reference, the date, who approved and who carried it out, the places processed with row counts, the table versions removed, and what remains to do. No code, no pseudonym, no key.","notes":"The link from the reference to the person lives in the privacy team's own system, with the approval. The record in the pipeline only proves the work.","minutes":2,"lo":["LO5"]},{"id":"check-erasure","n":40,"title":"Is the visitor erased?","kind":"quiz","session":4,"hash":"3e772591","md":"#### [day4#check-erasure] Is the visitor erased?\n\n*Checkpoint*\n\n**Question:** A visitor asked for destruction. The team deleted their rows from the visits table (a Delta table) and from the visit-count mart. Nothing else was done.\n\n- A. Yes: the latest versions hold no rows of theirs\n- B. No: time travel still returns them until the old files are vacuumed\n- C. No: every visit they made must also be removed from the counts\n- D. Yes, once an erasure record is written","notes":"Answer: not yet. Ask what else could still hold the visitor: the raw files and any history rows.","minutes":3,"lo":["LO5"]},{"id":"lab-4-4","n":41,"title":"Erase one customer everywhere","kind":"lab","session":4,"hash":"432c7b3d","md":"#### [day4#lab-4-4] Erase one customer everywhere\n\nLab 4.4 · 30 min\n\nAddition to the entry's lab lines: a sole-trader customer asks for destruction of their data; remove them from history rows and served tables, vacuum the Delta table so no snapshot returns them, and write an erasure record that holds no personal data.\n\n[D4_4.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D4_4.ipynb)\n\n- [ ] List every table and snapshot that holds the customer (6 min)\n- [ ] Delete from history rows and served tables (6 min)\n- [ ] Unlink them in the Delta table; time travel still finds them (5 min)\n- [ ] Vacuum and prove no version returns them (8 min)\n- [ ] Write the erasure record (5 min)\n- [ ] ✱ Stretch: Say what happens to the raw extracts, and draft the rule the data protection officer should approve.","notes":"The customer is found by the keyed pseudonym; the code never appears in the warehouse. Watch for participants deleting the order lines themselves; the request is about the person, not the company's sales. The last cell's number (log statistics) is a discussion point.","minutes":30,"lo":[]},{"id":"debrief-4-4","n":42,"title":"Gone from every table and version, but not yet from the raw files or the log","kind":"content","session":4,"hash":"de04e0a5","md":"#### [day4#debrief-4-4] Gone from every table and version, but not yet from the raw files or the log\n\n*Debrief of Lab 4.4*\n\n- The nightly rebuild from the raw customer file brought the customer back.\n- Two log files still held a version key in their file statistics.\n- Both belong in the procedure the data protection officer approves.","notes":"From the Lab 4.4 solution run. The capstone README must say how erasure reaches the raw zone: rewrite the raw files, or a suppression list every rebuild applies.","minutes":2,"lo":["LO5"]},{"id":"capstone-brief","n":43,"title":"A new quarter, your own pipeline, re-run by the assessor from a clean checkout","kind":"content","session":4,"hash":"ba8a7c3c","md":"#### [day4#capstone-brief] A new quarter, your own pipeline, re-run by the assessor from a clean checkout\n\n*Capstone*\n\n- Starter data in `labs/capstone/`: a new quarter with its own planted problems.\n- Any AI tool is allowed; you review and defend what it wrote.\n- Submission: a public GitHub repository, one per participant.\n\n- Defence: 5 minutes of talk, 5 of questions, with a live repair of a failure the assessor injects.\n- The rubric is on the course page.","notes":"Walk through the rubric on the course page. Self-study tonight: plan the capstone (60 minutes) and start the tracked build. Remind them that run times in the README say the machine.","minutes":3,"lo":[]},{"id":"wrap-up","n":44,"title":"Three things to keep","kind":"content","session":4,"hash":"394da0de","md":"#### [day4#wrap-up] Three things to keep\n\n*Day 4 · wrap-up*\n\n- **Recover by re-running.** Idempotent steps turn failures into re-runs, proved by fingerprints.\n- **Tables, not folders.** A log of commits gives versions, schemas and readers that agree.\n- **History has a cost.** Erasure reaches history, snapshots and raw files, by procedure.","notes":"Ask each participant for the one thing they will do first in the capstone.","minutes":2,"lo":[]},{"id":"next","n":45,"title":"Capstone: the margin mart, re-run and defended","kind":"content","session":4,"hash":"e9380ef5","md":"#### [day4#next] Capstone: the margin mart, re-run and defended\n\n*Next*\n\nBuild it, run it twice, break it, defend it.","notes":"The capstone day starts with a short opening and preparation time, then the defences.","minutes":1,"lo":[]}],"activities":[{"id":"check-review-day3-q1","slide":"check-review-day3","type":"single","prompt":"The stock-on-hand contract (1.0.0) promises stock_date DATE, item_code VARCHAR and units INTEGER.","options":[{"key":"A","text":"Rename item_code to sku"},{"key":"B","text":"Add a column reorder_level"},{"key":"C","text":"Make units DECIMAL(12,3)"},{"key":"D","text":"Store stock_date as text 'YYYY-MM-DD'"}],"correct":[1],"explanation":"An added column changes nothing a reader already uses: a minor version.","misconceptions":["A rename removes the promised column; every reader of item_code breaks","","A new type changes comparisons and sums for every reader","Readers filtering by date would compare text with dates"],"lo":["LO5"]},{"id":"check-backfill-q1","slide":"check-backfill","type":"single","prompt":"The weekly stock asset has partitions W01 to W12. A corrected count for W03 arrived today, in today's file. Fingerprints: W03 differs from its last materialisation, all others match.","options":[{"key":"A","text":"All twelve weeks, to be safe"},{"key":"B","text":"This week's partition, W12"},{"key":"C","text":"W03 and every week after it"},{"key":"D","text":"W03 only"}],"correct":[3],"explanation":"The fingerprint says exactly which partition's input changed, and partitions follow the business date.","misconceptions":["Re-runs eleven partitions whose inputs did not change","Puts the correction in the week it arrived, not the week it belongs to","Partitions after W03 did not change: each week's stock is computed from its own movements",""],"lo":["LO6"]},{"id":"check-delta-q1","slide":"check-delta","type":"single","prompt":"The stock table is at version 12. Version 10 was a compaction. Nobody has vacuumed. An auditor asks for the table as it was at version 3.","options":[{"key":"A","text":"Yes: its files are marked removed in the log but are still on disk"},{"key":"B","text":"No: compaction deleted the old files"},{"key":"C","text":"No: only the latest version is kept"},{"key":"D","text":"Only from a backup of the folder"}],"correct":[0],"explanation":"Removing a file from a version is a log entry; only vacuum deletes files from disk.","misconceptions":["","Compaction marks files removed in a new commit; it deletes nothing","The log replays any version; versions are not limited to the last few","Time travel needs no backup while the files exist"],"lo":["LO6"]},{"id":"check-recovery-q1","slide":"check-recovery","type":"single","prompt":"The stock pipeline failed half-way last night and succeeded on a re-run this morning.","options":[{"key":"A","text":"The second run's status is SUCCESS"},{"key":"B","text":"The row count equals yesterday's"},{"key":"C","text":"The table's fingerprint equals a clean run's on the same inputs"},{"key":"D","text":"The table's last commit is after the failure"}],"correct":[2],"explanation":"Only a comparison of content with a known-good result shows the table is what a clean run would produce.","misconceptions":["Success means no step raised an error, not that the table is right","Counts match when rows are wrong in value; a sum and a hash are needed too","","Time says when it ran, not what it wrote"],"lo":["LO6"]},{"id":"check-erasure-q1","slide":"check-erasure","type":"single","prompt":"A visitor asked for destruction. The team deleted their rows from the visits table (a Delta table) and from the visit-count mart. Nothing else was done.","options":[{"key":"A","text":"Yes: the latest versions hold no rows of theirs"},{"key":"B","text":"No: time travel still returns them until the old files are vacuumed"},{"key":"C","text":"No: every visit they made must also be removed from the counts"},{"key":"D","text":"Yes, once an erasure record is written"}],"correct":[1],"explanation":"Older versions still reference files that hold the rows; they are readable until vacuum removes those files.","misconceptions":["The latest version is clean, but older versions still return the rows","","Deleting the visits outright is not required; unlinking the person is","A record is required, but it is not what makes the data irretrievable"],"lo":["LO5"]}],"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":"day4.md","llms":"../llms.txt"},"tasks":[],"tools":[]},"bridge":{"allowedOrigins":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

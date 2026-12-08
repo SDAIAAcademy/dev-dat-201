@@ -1,0 +1,27 @@
+customer_code,changed_on,field,new_value
+CU-00025,2026-05-20,segment,cafe
+CU-00049,2026-05-11,segment,cafe
+CU-00061,2026-04-22,segment,hotel kitchen
+CU-00066,2026-04-25,segment,caterer
+CU-00073,2026-06-08,segment,cafe
+CU-00076,2026-06-08,segment,hotel kitchen
+CU-00083,2026-06-02,segment,restaurant
+CU-00103,2026-06-12,segment,restaurant
+CU-00110,2026-05-03,segment,cafe
+CU-00123,2026-06-12,segment,shop
+CU-00157,2026-05-22,segment,cafe
+CU-00169,2026-06-15,segment,caterer
+CU-00204,2026-06-17,segment,shop
+CU-00212,2026-04-29,segment,shop
+CU-00217,2026-06-04,segment,shop
+CU-00286,2026-06-12,segment,hotel kitchen
+CU-00298,2026-05-18,segment,shop
+CU-00304,2026-05-20,segment,caterer
+CU-00305,2026-06-07,segment,caterer
+CU-00307,2026-04-28,segment,shop
+CU-00320,2026-06-06,segment,caterer
+CU-00340,2026-05-31,segment,restaurant
+CU-00359,2026-04-19,segment,hotel kitchen
+CU-00408,2026-05-04,segment,hotel kitchen
+CU-00425,2026-04-25,segment,caterer
+CU-00450,2026-06-03,segment,cafe

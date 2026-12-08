@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="deck" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 1 · Platform shapes and analytical SQL · Modern Data Engineering</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="day1.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<div class="deck" data-course="Modern Data Engineering" data-track="ai-engineering" data-day="Day 1">
+<!-- ======================= OPENING (counts to session 1) ======================= -->
+<section class="slide title" id="title" data-auto="title" data-minutes="2" data-label="Welcome" data-n="1">
+  <div class="kicker">SDAIA Academy · Modern Data Engineering</div>
+  <h1>Platform shapes and analytical SQL</h1>
+  <p class="lead mt">Day 1: Where the margin report's numbers come from, read in place with SQL</p>
+  <div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>4 sessions · 4 labs</span><span>DEV-DAT-201</span></div>
+  <aside class="notes"><p>Welcome the room. Two questions by show of hands: who has written a window function, and who has had a report's number questioned by the person who reads it. This is a 200-level course: participants write SQL joins and grouping (FND-DAT-101) and use a shell, git and uv (FND-PRG-102). Day 1 moves fast through platforms and spends its time on SQL that reads raw data honestly.</p></aside>
+</section>
+
+<section class="slide" id="four-days-one-pipeline" data-label="The course" data-minutes="2" data-n="2">
+  <div class="kicker">The course at a glance</div>
+  <h2>Four days build one batch pipeline; the fifth re-runs and defends it</h2>
+  <div class="cols cols-4 gap-s">
+    <div class="card c-teal"><h4>Day 1 · Read</h4><p class="small mb0">Platform shapes, zones, window functions, columnar files.</p></div>
+    <div class="card c-cyan"><h4>Day 2 · Load</h4><p class="small mb0">Idempotent loads, an API and a change feed with history, classification.</p></div>
+    <div class="card c-coral"><h4>Day 3 · Model</h4><p class="small mb0">Grain, a tested star schema, a contract, reviewing generated SQL.</p></div>
+    <div class="card c-purple"><h4>Day 4 · Run</h4><p class="small mb0">Orchestration, an open table format, a second engine, erasure.</p></div>
+  </div>
+  <div class="callout tip mt"><b>Capstone day.</b> The margin mart from raw sources to an open table format, re-run by the assessor from a clean checkout and defended for ten minutes.</div>
+  <aside class="notes"><p>One sentence per day. Say that each day adds one capstone criterion, and that the assessor will re-run the participant's repository from a clean checkout: anything that only works on their laptop fails.</p></aside>
+</section>
+
+<section class="slide" id="ai-policy" data-label="How we work" data-minutes="1" data-n="3">
+  <div class="kicker">How this course uses AI</div>
+  <h2>AI off for the first SQL and the supervised check, a tutor in the other labs, anything in the capstone</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-navy"><h4>AI off</h4><p class="small mb0">The supervised check and the first SQL lab, Lab 1.3: your first graded SQL is your own.</p></div>
+    <div class="card c-teal"><h4>AI tutor</h4><p class="small mb0">In every other lab an assistant may explain an error or an idea. It does not write your solution.</p></div>
+    <div class="card c-coral"><h4>AI full</h4><p class="small mb0">In the capstone any tool is allowed. You review and defend any agent-written code.</p></div>
+  </div>
+  <aside class="notes"><p>The policy is the catalog entry's, as written: AI-off for the supervised check and the first SQL lab (Lab 1.3), AI-tutor in the other labs, AI-full in the capstone.</p></aside>
+</section>
+
+<section class="slide" id="the-trading-company" data-label="Case study" data-minutes="2" data-n="4">
+  <div class="kicker">One case study all week</div>
+  <h2>A catering-supplies distributor whose margin report nobody trusts</h2>
+  <p class="lead">The trading company sells commercial kitchen and catering supplies to restaurants, cafes, hotel kitchens and shops in one region. Finance has stopped believing the monthly margin report.</p>
+  <div class="cols cols-4 gap-s mt-s">
+    <div class="card c-teal flat"><h4>Sales extracts</h4><p class="small mb0">A CSV file each week of the order lines that changed.</p></div>
+    <div class="card c-cyan flat"><h4>Supplier API</h4><p class="small mb0">Paginated, changes since a date.</p></div>
+    <div class="card c-coral flat"><h4>Cost change feed</h4><p class="small mb0">Every change to a supplier's item cost.</p></div>
+    <div class="card c-purple flat"><h4>Customer file</h4><p class="small mb0">Some customers are sole traders.</p></div>
+  </div>
+  <aside class="notes"><p>Everything is synthetic, generated with a fixed seed by labs/prepare_data.py; the company has no name on purpose, and every code is invented: branches BR-1 to BR-3, items IT-0001, suppliers SUP-001, customers CU-00001. The people are roles only: the finance lead who reads the report, the procurement data owner who runs the API and the cost database, the data protection officer, the platform lead. The participant is the data engineer. Problems are planted in the data; do not list them.</p></aside>
+</section>
+
+<section class="slide" id="setup-check" data-label="Setup" data-minutes="2" data-n="5">
+  <div class="kicker">Lab environment</div>
+  <h2>Clone, sync, run the first cell</h2>
+  <div class="cols cols-2">
+    <ol class="bullets">
+      <li>Colab: open Lab 1.1 from the course page; the first cell clones the repository and installs the packages.</li>
+      <li>Laptop: clone, then <code>uv sync</code> in <code>labs/</code>; the data is generated by the first cell in about a second.</li>
+      <li>No model key and no large download: the labs need the packages only.</li>
+    </ol>
+    <pre class="code s" data-file="terminal (laptop option)"><code class="language-bash">git <span class="hljs-built_in">clone</span> https://github.com/SDAIAAcademy/dev-dat-201
+<span class="hljs-built_in">cd</span> dev-dat-201/labs
+uv <span class="hljs-built_in">sync</span>
+uv run jupyter lab</code></pre>
+  </div>
+  <aside class="notes"><p>Everyone runs the first cell of Lab 1.1 now. Common failures: Windows paths that are too long (set UV_PROJECT_ENVIRONMENT to a short folder before uv sync, and DD201_WORK to a short folder for the labs' work files); a proxy that blocks the package index (use Colab). The packages are DuckDB, Polars, dbt with its DuckDB adapter, Dagster and the deltalake library; the first sync takes a few minutes.</p></aside>
+</section>
+
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1" data-label="Agenda" data-n="6">
+  <div class="kicker">Today</div>
+  <h2>Platform shapes and analytical SQL</h2>
+  <div class="agenda"><div class="item"><div><b>Session 1 · Transactional and analytical systems, and ELT</b><small>Why the sales system cannot answer the margin question, which platform shape can, and why the data is loaded before it is transformed</small></div></div><div class="item"><div><b>Session 2 · Raw, cleaned and served zones</b><small>Three zones with three owners: the untouched extracts, a typed and checked copy, and the tables people read</small></div></div><div class="item"><div><b>Session 3 · Window functions and incremental predicates</b><small>Latest versions, running and rolling figures, and the predicate that finds late records</small></div></div><div class="item"><div><b>Session 4 · Columnar files and partitioning</b><small>Why analytical queries read less from columnar files, and how a partition lets them skip whole files</small></div></div></div>
+</section>
+
+<!-- ======================= SESSION 1 ======================= -->
+<section class="slide section" id="s1" data-auto="section" data-label="Systems and ELT" data-session="1" data-minutes="1" data-n="7">
+  <div class="kicker">Session 1</div>
+  <h1>Transactional and analytical systems, and ELT</h1>
+  <ul class="bullets outcomes"><li>Distinguish transactional, warehouse, lake and lakehouse platforms by the workload each serves</li><li>Explain extract, load, transform and where each step runs</li><li>Query raw CSV extracts in place with a single-node engine</li></ul>
+  <div class="sess-no">01</div>
+</section>
+
+<section class="slide" id="two-kinds-of-work" data-lo="LO1" data-label="Two kinds of work" data-minutes="3" data-n="8" data-session="1">
+  <div class="kicker">Why the sales system cannot answer</div>
+  <h2>A sales system is built for many small writes; a margin report is one large read</h2>
+  <table class="t small">
+    <tr><th></th><th>Transactional (OLTP)</th><th>Analytical (OLAP)</th></tr>
+    <tr><td>Typical question</td><td>Reserve 12 pans for this order, now</td><td>Margin by branch and month, last three years</td></tr>
+    <tr><td>Rows touched</td><td>A few, by key</td><td>Millions, by scan</td></tr>
+    <tr><td>Shape of the data</td><td>Normalised, current state</td><td>Denormalised, history kept</td></tr>
+    <tr><td>What matters</td><td>Every commit correct and fast</td><td>Throughput over whole columns</td></tr>
+    <tr><td>Storage</td><td>Rows together</td><td>Columns together</td></tr>
+  </table>
+  <aside class="notes"><p>Ask: what happens to the order screen if finance runs a three-year margin query on the sales database at the end of the month? The two workloads fight for the same disks and locks. That is the oldest reason analytical data lives elsewhere.</p></aside>
+</section>
+
+<section class="slide" id="four-platform-shapes" data-lo="LO1" data-label="Four shapes" data-minutes="4" data-n="9" data-session="1">
+  <div class="kicker">Where analytical data lives</div>
+  <h2>Four platform shapes, each answering a different need</h2>
+  <div class="cols cols-4 gap-s">
+    <div class="card c-navy"><h4>Transactional</h4><p class="small mb0">Current state, many small consistent writes. The source of most data here.</p></div>
+    <div class="card c-teal"><h4>Warehouse</h4><p class="small mb0">Cleaned, modelled tables with history, queried with SQL by many readers.</p></div>
+    <div class="card c-cyan"><h4>Lake</h4><p class="small mb0">Files of any shape kept as delivered: cheap, replayable, no schema until read.</p></div>
+    <div class="card c-coral"><h4>Lakehouse</h4><p class="small mb0">Open table formats over lake files: warehouse guarantees, several engines on one copy.</p></div>
+  </div>
+  <div class="callout note mt"><b>Shapes, not products.</b> One product can offer several shapes; the decision is which guarantees a workload needs.</div>
+  <aside class="notes"><p>Draw the line between lake and lakehouse carefully: a lake is files; a lakehouse adds a transaction log over those files (snapshots, schema, time travel), which is Day 4. Keep vendor names out of the placement exercise: the question is the workload's needs.</p></aside>
+</section>
+
+<section class="slide" id="elt-not-etl" data-lo="LO1" data-label="ELT" data-minutes="3" data-n="10" data-session="1">
+  <div class="kicker">Extract, load, transform</div>
+  <h2>Load the raw data first, then transform it where it lands</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Extract</b>Copy out of the source: files, an API, a change feed</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Load</b>Keep it as delivered, with where and when it came from</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Transform</b>Type, clean, model, test, in SQL, as versioned code</div>
+  </div>
+  <ul class="bullets small mt">
+    <li>Transforming last means a wrong rule is fixed by re-running it over the raw data.</li>
+    <li>Transforming before loading (ETL) loses what the rule threw away.</li>
+  </ul>
+  <aside class="notes"><p>ELT became the default because analytical engines got cheap and fast enough to transform inside them. The cost: raw data is kept, so it must be classified and protected from day one. That returns in Session 2.4.</p></aside>
+</section>
+
+<section class="slide" id="read-in-place" data-lo="LO2" data-label="Read in place" data-minutes="3" data-n="11" data-session="1">
+  <div class="kicker">A single-node analytical engine</div>
+  <h2>Query files where they lie before deciding to load them</h2>
+  <div class="cols cols-21">
+    <pre class="code s" data-file="python · stock movements, a parallel example"><code class="language-python"><span class="hljs-keyword">import</span> duckdb
+con = duckdb.connect()
+con.sql(<span class="hljs-string">&quot;&quot;&quot;
+  SELECT kind, count(*) AS moves, sum(qty) AS units
+  FROM read_csv(&#x27;moves/*.csv&#x27;,
+                all_varchar = true,
+                union_by_name = true,
+                filename = true)
+  GROUP BY kind ORDER BY kind&quot;&quot;&quot;</span>).show()</code></pre>
+    <div class="stack">
+      <div class="card c-teal flat"><h4>all_varchar</h4><p class="small mb0">Read text as text; type it later, on purpose.</p></div>
+      <div class="card c-cyan flat"><h4>union_by_name</h4><p class="small mb0">Files with different columns line up by name.</p></div>
+      <div class="card c-coral flat"><h4>filename</h4><p class="small mb0">Every row remembers its file.</p></div>
+    </div>
+  </div>
+  <aside class="notes"><p>The example is the warehouse's stock movement files, not the sales extracts of the lab. DuckDB and Polars both read CSV and Parquet in place; the labs use DuckDB for SQL. Point out that a type guessed by the reader (a date, a price as a double) is a decision taken for you. Sources: DuckDB documentation, CSV import.</p></aside>
+</section>
+
+<section class="slide" id="sources-and-cadence" data-lo="LO1" data-label="The sources" data-minutes="3" data-n="12" data-session="1">
+  <div class="kicker">What arrives, and when</div>
+  <h2>Four sources, four cadences, one report</h2>
+  <table class="t small">
+    <tr><th>Source</th><th>Arrives as</th><th>Cadence</th><th>What can go wrong</th></tr>
+    <tr><td>Sales system</td><td>CSV of changed order lines</td><td>Weekly</td><td>A file sent twice; a column added</td></tr>
+    <tr><td>Supplier API</td><td>JSON pages, changes since a date</td><td>Month end</td><td>A rate limit; a field added</td></tr>
+    <tr><td>Procurement database</td><td>Change feed of item costs</td><td>Monthly files</td><td>An event delivered twice</td></tr>
+    <tr><td>Customer file</td><td>CSV plus a change list</td><td>On request</td><td>Personal fields nobody needs</td></tr>
+  </table>
+  <aside class="notes"><p>Each row of this table becomes a lab: the extracts on Day 1 and 2.1, the API and the feed in 2.2, the customer file in 2.4. Ask which of these the margin report needs at all: the customer's contact details are not on the list, and that matters on Day 2.</p></aside>
+</section>
+
+<section class="slide" id="check-platform" data-label="Checkpoint" data-lo="LO1" data-minutes="3" data-n="13" data-session="1">
+  <div class="kicker">Checkpoint</div>
+  <h2>Where does this workload belong?</h2>
+  <div class="quiz" data-type="single" data-lo="LO1" data-id="check-platform-q1">
+    <p class="lead">The returns desk wants every photo of damaged goods kept for two years, untouched, so that a model can be trained on them later. Which platform shape fits?</p>
+    <div class="opts">
+      <div class="opt" data-why="Treats any stored data as transactional: nothing here is a small consistent write" data-k="A">Transactional database</div>
+      <div class="opt" data-ok data-k="B">Lake</div>
+      <div class="opt" data-why="Assumes everything must be modelled first: photos have no columns to model yet" data-k="C">Warehouse</div>
+      <div class="opt" data-why="Reaches for the newest shape: a table format adds nothing to files that nobody queries with SQL" data-k="D">Lakehouse table</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Files of any shape, kept as delivered and cheap to store, with no schema until someone reads them: that is a lake.</div>
+  </div>
+  <aside class="notes"><p>Answer: lake. If many pick lakehouse, ask what a transaction log would record about photos nobody updates or queries with SQL.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-1" data-auto="lab" data-lab="1.1" data-minutes="30" data-label="Lab 1.1" data-n="14" data-session="1">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.1 · 30 min</div><h2>Place the workloads, then read the extracts in place</h2><p class="lead small">Addition to the entry's lab lines, AI-tutor: place eight of the trading company's workloads on four platform shapes, then count and inspect the raw weekly extracts with DuckDB without loading them.</p><a class="nb" href="../labs/D1_1.ipynb">D1_1.ipynb</a></div><ul class="checklist"><li>Read the case brief and the eight workloads <span class="min">4 min</span></li><li>Place each workload and write a one-line reason <span class="min">10 min</span></li><li>Query the extracts in place: rows and columns per file <span class="min">10 min</span></li><li>Note two things in the raw data that would mislead a report <span class="min">6 min</span></li><li class="stretch">✱ Stretch: Find the extract whose header differs from the others and say what changed.</li></ul></div>
+  <aside class="notes"><p>AI-tutor. Walk the room during the placement: the debate between warehouse and lakehouse for workload 4 is the useful one; the answer turns on several engines and versions. In step 3 the common error is a path: mde.raw_glob() gives the pattern. Expect someone to notice that one file has an extra column; ask them to hold it for Day 2.</p></aside>
+</section>
+
+<!-- ======================= SESSION 2 ======================= -->
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1" data-n="15">
+  <div class="kicker">Session 2</div>
+  <h1>Raw, cleaned and served zones</h1>
+  <ul class="bullets outcomes"><li>Separate raw, cleaned and served data by who may change and who may read each</li><li>Type raw text columns and send rows that fail into quarantine with a reason</li><li>Trace a served figure back to the raw rows it came from</li></ul>
+  <div class="sess-no">02</div>
+</section>
+
+<section class="slide" id="three-zones" data-lo="LO2" data-label="Three zones" data-minutes="5" data-n="16" data-session="2">
+  <div class="kicker">Layered zones</div>
+  <h2>Raw, cleaned and served: three zones with three owners</h2>
+  <div class="cols cols-3">
+    <div class="card c-navy"><h4>Raw</h4><p class="small mb0">Exactly as delivered. Nobody edits it. Kept for replay and evidence.</p></div>
+    <div class="card c-teal"><h4>Cleaned</h4><p class="small mb0">Typed, checked, one version per record. Owned by the data engineers.</p></div>
+    <div class="card c-coral"><h4>Served</h4><p class="small mb0">Modelled for a reader: the margin mart. Owned with its consumer.</p></div>
+  </div>
+  <div class="callout note mt"><b>Other names.</b> Bronze, silver and gold; landing, staging and marts. The names vary; the separation does not.</div>
+  <aside class="notes"><p>The test of a zone is who may change it and who may read it. Finance reads served only. The data engineer changes cleaned and served, through code. Nobody changes raw. Ask: where would you fix a wrong price that a branch keyed in? Not in raw: in the source, or in a documented correction rule in cleaned.</p></aside>
+</section>
+
+<section class="slide" id="raw-is-evidence" data-lo="LO2" data-label="Raw is evidence" data-minutes="3" data-n="17" data-session="2">
+  <div class="kicker">The raw zone</div>
+  <h2>Keep raw as text, with the file it came from</h2>
+  <ul class="bullets">
+    <li><b>Text in, types later:</b> a reader's guess turns <code>2026-02-30</code> into an error or a NULL, silently.</li>
+    <li><b>The file name is lineage:</b> every served number can be traced to the files that fed it.</li>
+    <li><b>A view over files</b> costs nothing and cannot be edited by mistake.</li>
+    <li><b>Replay:</b> when a cleaning rule changes, the cleaned zone is rebuilt from raw.</li>
+  </ul>
+  <aside class="notes"><p>In Lab 1.2 the raw zone is a DuckDB view over the CSV files. In production it is usually object storage with write-once permissions. The point is the same: raw is never the place where data gets fixed.</p></aside>
+</section>
+
+<section class="slide" id="try-cast" data-lo="LO2" data-label="Typing" data-minutes="5" data-n="18" data-session="2">
+  <div class="kicker">From raw to cleaned</div>
+  <h2>TRY_CAST lets good rows through and marks the bad ones</h2>
+  <div class="cols cols-2">
+    <pre class="code s" data-file="sql · supplier invoices, a parallel example"><code class="language-sql"><span class="hljs-keyword">SELECT</span> invoice_id,
+       TRY_CAST(invoiced_on <span class="hljs-keyword">AS</span> <span class="hljs-type">DATE</span>)  <span class="hljs-keyword">AS</span> invoiced_on,
+       TRY_CAST(amount <span class="hljs-keyword">AS</span> <span class="hljs-type">DECIMAL</span>(<span class="hljs-number">12</span>,<span class="hljs-number">2</span>)) <span class="hljs-keyword">AS</span> amount,
+       invoiced_on <span class="hljs-keyword">AS</span> invoiced_on_text
+<span class="hljs-keyword">FROM</span> raw.invoices;
+<span class="hljs-comment">-- a value present as text but NULL once</span>
+<span class="hljs-comment">-- typed is a failure, not a missing value</span></code></pre>
+    <div class="stack">
+      <div class="card c-coral flat"><h4>CAST</h4><p class="small mb0">One bad value stops the whole query; the error names a value, not the rows.</p></div>
+      <div class="card c-teal flat"><h4>TRY_CAST</h4><p class="small mb0">The bad value becomes NULL; keep the text beside it so you can tell failure from absence.</p></div>
+    </div>
+  </div>
+  <aside class="notes"><p>The parallel example is supplier invoices, not the sales lines. The subtle bit is the last comment: NULL after TRY_CAST means either "was empty" or "failed to parse". Keeping the text column lets the rule tell them apart. Participants meet exactly this in Lab 1.2 step 2.</p></aside>
+</section>
+
+<section class="slide" id="quarantine" data-lo="LO2" data-label="Quarantine" data-minutes="3" data-n="19" data-session="2">
+  <div class="kicker">Nothing disappears</div>
+  <h2>Every rejected row goes to quarantine with a reason</h2>
+  <table class="t small">
+    <tr><th>Rule</th><th>Reason recorded</th><th>Who acts</th></tr>
+    <tr><td>Date does not parse</td><td><code>invoiced_on not a date</code></td><td>The source owner corrects and re-sends</td></tr>
+    <tr><td>Amount not positive</td><td><code>amount not positive</code></td><td>Finance decides: credit note or error</td></tr>
+    <tr><td>Unknown supplier</td><td><code>supplier not in master</code></td><td>Procurement adds or rejects</td></tr>
+  </table>
+  <div class="callout warn mt"><b>The check.</b> Cleaned rows plus quarantined rows equal raw rows. If not, a rule dropped data silently.</div>
+  <aside class="notes"><p>A quarantine is a table people read, not a log file. Each reason routes to an owner. DEV-DAT-204 turns this into rules with severities and alerting; here one rule set is enough.</p></aside>
+</section>
+
+<section class="slide" id="trace-back" data-lo="LO2" data-label="Trace back" data-minutes="3" data-n="20" data-session="2">
+  <div class="kicker">Lineage by hand</div>
+  <h2>A served figure you cannot trace is a figure nobody should trust</h2>
+  <div class="flow">
+    <div class="step c-coral"><b>Served</b>One day's revenue</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Cleaned</b>The rows that summed to it</div>
+    <div class="arrow">→</div>
+    <div class="step c-navy"><b>Raw</b>The files those rows came from</div>
+  </div>
+  <p class="lead mt">In Lab 1.2 you trace one day back. Count rows and distinct lines per file: if the two differ, or a file appears that should not, the served figure is wrong.</p>
+  <aside class="notes"><p>Do not tell them what the trace will show; they find a re-sent file in the lab. On Day 3 dbt generates this lineage from the code itself.</p></aside>
+</section>
+
+<section class="slide" id="zones-as-schemas" data-lo="LO2" data-label="Zones as schemas" data-minutes="2" data-n="21" data-session="2">
+  <div class="kicker">On one machine</div>
+  <h2>In a single DuckDB file, the zones are schemas</h2>
+  <pre class="code s" data-file="sql"><code class="language-sql"><span class="hljs-keyword">CREATE</span> SCHEMA raw;      <span class="hljs-comment">-- views over the delivered files</span>
+<span class="hljs-keyword">CREATE</span> SCHEMA cleaned;  <span class="hljs-comment">-- typed tables and the quarantine</span>
+<span class="hljs-keyword">CREATE</span> SCHEMA served;   <span class="hljs-comment">-- what finance reads</span></code></pre>
+  <aside class="notes"><p>Same idea at any scale: separate storage locations and separate permissions. On a laptop, schemas in one file are enough to keep the discipline.</p></aside>
+</section>
+
+<section class="slide" id="check-zones" data-lo="LO2" data-minutes="3" data-n="22" data-session="2">
+  <div class="kicker">Checkpoint</div>
+  <h2>Where should the fix go?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2" data-id="check-zones-q1">
+    <p class="lead">The supplier invoice files contain three rows whose amount reads "12,50" with a comma. Finance needs those invoices in this month's figures. Where does the fix belong?</p>
+    <div class="opts">
+      <div class="opt" data-why="Edits the evidence: the next replay or audit no longer sees what was delivered" data-k="A">Edit the three rows in the raw files</div>
+      <div class="opt" data-why="Hides the defect: the served table looks right and the rule exists nowhere else" data-k="B">Correct the totals by hand in the served table</div>
+      <div class="opt" data-why="Throws away rows finance needs, with no record of why" data-k="C">Drop the rows in the cleaned zone</div>
+      <div class="opt" data-ok data-k="D">A documented parsing rule in the cleaned zone, and a request to the source owner</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The rule is code that runs on every replay, the raw files stay evidence, and the source owner can fix the cause.</div>
+  </div>
+  <aside class="notes"><p>Answer: the documented rule in cleaned. Discuss whether quarantine would also be right: yes, if finance can wait for a corrected file; no if they need the figures now.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-2" data-auto="lab" data-lab="1.2" data-minutes="30" data-label="Lab 1.2" data-n="23" data-session="2">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.2 · 30 min</div><h2>Build the three zones and quarantine bad rows</h2><p class="lead small">Addition to the entry's lab lines, AI-tutor: keep the extracts untouched as the raw zone, build a typed cleaned zone that sends rows that fail to quarantine with a reason, and serve one daily revenue table from it.</p><a class="nb" href="../labs/D1_2.ipynb">D1_2.ipynb</a></div><ul class="checklist"><li>Create the raw zone as a view over the files <span class="min">5 min</span></li><li>Type every column and count what fails <span class="min">8 min</span></li><li>Route failing rows to quarantine with a reason <span class="min">7 min</span></li><li>Serve daily revenue and trace one day back to its rows <span class="min">10 min</span></li><li class="stretch">✱ Stretch: Add a rule that quarantines a line with a discount above 50 percent and count what it catches.</li></ul></div>
+  <aside class="notes"><p>AI-tutor. In step 2 the trap is counting NULLs that were empty text as failures: compare with the text column. The quarantine holds very few rows; that is realistic. In step 4 make sure everyone reads the trace table and sees the file whose name ends in _r2. Do not explain it yet: Session 3 starts there.</p></aside>
+</section>
+
+<!-- ======================= SESSION 3 ======================= -->
+<section class="slide section" id="s3" data-auto="section" data-label="Window functions" data-session="3" data-minutes="1" data-n="24">
+  <div class="kicker">Session 3</div>
+  <h1>Window functions and incremental predicates</h1>
+  <ul class="bullets outcomes"><li>Keep the latest version of each record with ROW_NUMBER over a partition</li><li>Compute running and rolling figures with window frames</li><li>Select new and changed rows by update time, not by business date</li></ul>
+  <div class="sess-no">03</div>
+</section>
+
+<section class="slide" id="versions-not-copies" data-lo="LO2" data-label="Versions" data-minutes="3" data-n="25" data-session="3">
+  <div class="kicker">Several rows, one line</div>
+  <h2>A changed record is a new version; a re-sent record is a copy</h2>
+  <table class="t small">
+    <tr><th>Invoice</th><th>Status</th><th>updated_at</th><th>File</th><th>What it is</th></tr>
+    <tr><td>INV-0042</td><td>open</td><td>day 3</td><td>week 1</td><td>First version</td></tr>
+    <tr><td>INV-0042</td><td>paid</td><td>day 9</td><td>week 2</td><td>A newer version</td></tr>
+    <tr class="hl"><td>INV-0042</td><td>paid</td><td>day 9</td><td>week 2, sent again</td><td>A copy of that version</td></tr>
+  </table>
+  <ul class="bullets small mt">
+    <li>Summing all three counts the invoice three times.</li>
+    <li>Keep one row per key: the latest version, once.</li>
+  </ul>
+  <aside class="notes"><p>Parallel example: supplier invoices. The lab's own counts stay for the lab. The distinction matters: a version carries information (the status changed), a copy carries none.</p></aside>
+</section>
+
+<section class="slide" id="row-number-latest" data-lo="LO2" data-label="ROW_NUMBER" data-minutes="4" data-n="26" data-session="3">
+  <div class="kicker">Window functions</div>
+  <h2>ROW_NUMBER numbers the versions; keep number one</h2>
+  <pre class="code s" data-file="sql · supplier invoices"><code class="language-sql"><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> EXCLUDE (rn) <span class="hljs-keyword">FROM</span> (
+  <span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span>,
+         <span class="hljs-built_in">row_number</span>() <span class="hljs-keyword">OVER</span> (
+           <span class="hljs-keyword">PARTITION</span> <span class="hljs-keyword">BY</span> invoice_id            <span class="hljs-comment">-- one group per key</span>
+           <span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> updated_at <span class="hljs-keyword">DESC</span>,          <span class="hljs-comment">-- newest first</span>
+                    extracted_at <span class="hljs-keyword">DESC</span>         <span class="hljs-comment">-- tie-break: latest delivery</span>
+         ) <span class="hljs-keyword">AS</span> rn
+  <span class="hljs-keyword">FROM</span> cleaned.invoices)
+<span class="hljs-keyword">WHERE</span> rn <span class="hljs-operator">=</span> <span class="hljs-number">1</span>;</code></pre>
+  <aside class="notes"><p>Read it aloud: for each invoice, sort its rows newest first, number them, keep the first. A window function computes over a group without collapsing the rows, which is why it can pick a row and keep all its columns. GROUP BY cannot. Sources: DuckDB documentation, window functions.</p></aside>
+</section>
+
+<section class="slide" id="rank-or-row-number" data-lo="LO2" data-label="Ties" data-minutes="2" data-n="27" data-session="3">
+  <div class="kicker">The tie trap</div>
+  <h2>RANK keeps both copies of a tie; ROW_NUMBER keeps one</h2>
+  <table class="t small">
+    <tr><th>Row</th><th>updated_at</th><th class="num">ROW_NUMBER</th><th class="num">RANK</th></tr>
+    <tr><td>paid (week 2)</td><td>day 9</td><td class="num">1</td><td class="num">1</td></tr>
+    <tr class="hl"><td>paid (week 2, sent again)</td><td>day 9</td><td class="num">2</td><td class="num">1</td></tr>
+    <tr><td>open (week 1)</td><td>day 3</td><td class="num">3</td><td class="num">3</td></tr>
+  </table>
+  <aside class="notes"><p>With RANK, "WHERE rank = 1" keeps both the original and the copy. The tie-break column in ORDER BY decides which one ROW_NUMBER keeps; without one, the choice is arbitrary and can change between runs.</p></aside>
+</section>
+
+<section class="slide" id="frames" data-lo="LO2" data-label="Frames" data-minutes="3" data-n="28" data-session="3">
+  <div class="kicker">Running and rolling</div>
+  <h2>A frame says which rows a window sums: by position or by value</h2>
+  <div class="cols cols-2">
+    <pre class="code s" data-file="sql · daily stock receipts"><code class="language-sql"><span class="hljs-keyword">SELECT</span> received_on, units,
+  <span class="hljs-built_in">sum</span>(units) <span class="hljs-keyword">OVER</span> (<span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> received_on
+    <span class="hljs-keyword">ROWS</span> <span class="hljs-keyword">BETWEEN</span> <span class="hljs-number">6</span> PRECEDING <span class="hljs-keyword">AND</span> <span class="hljs-keyword">CURRENT</span> <span class="hljs-type">ROW</span>) <span class="hljs-keyword">AS</span> by_rows,
+  <span class="hljs-built_in">sum</span>(units) <span class="hljs-keyword">OVER</span> (<span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> received_on
+    <span class="hljs-keyword">RANGE</span> <span class="hljs-keyword">BETWEEN</span> <span class="hljs-type">INTERVAL</span> <span class="hljs-number">6</span> <span class="hljs-keyword">DAY</span> PRECEDING
+              <span class="hljs-keyword">AND</span> <span class="hljs-keyword">CURRENT</span> <span class="hljs-type">ROW</span>) <span class="hljs-keyword">AS</span> by_days
+<span class="hljs-keyword">FROM</span> daily_receipts;</code></pre>
+    <div class="stack">
+      <div class="card c-coral flat"><h4>ROWS</h4><p class="small mb0">The six rows before. A day without receipts has no row, so seven rows can span ten days.</p></div>
+      <div class="card c-teal flat"><h4>RANGE</h4><p class="small mb0">The six days before, by the value of the date. A missing day stays missing.</p></div>
+    </div>
+  </div>
+  <aside class="notes"><p>A rolling seven-day figure is a statement about days, so RANGE over a date is correct. Ask: on which days does the trading company have no sales? Its branches are quieter on one weekday; that is exactly where ROWS goes wrong.</p></aside>
+</section>
+
+<section class="slide" id="first-and-previous" data-lo="LO2" data-label="FIRST_VALUE, LAG" data-minutes="2" data-n="29" data-session="3">
+  <div class="kicker">More window functions</div>
+  <h2>FIRST_VALUE finds a first event; LAG compares with the previous row</h2>
+  <pre class="code s" data-file="sql · supplier invoices"><code class="language-sql"><span class="hljs-keyword">SELECT</span> supplier_code, invoiced_on, amount,
+  <span class="hljs-built_in">first_value</span>(invoiced_on) <span class="hljs-keyword">OVER</span> w <span class="hljs-keyword">AS</span> first_invoice,
+  amount <span class="hljs-operator">-</span> <span class="hljs-built_in">lag</span>(amount) <span class="hljs-keyword">OVER</span> w     <span class="hljs-keyword">AS</span> change_from_previous
+<span class="hljs-keyword">FROM</span> invoices
+<span class="hljs-keyword">WINDOW</span> w <span class="hljs-keyword">AS</span> (<span class="hljs-keyword">PARTITION</span> <span class="hljs-keyword">BY</span> supplier_code <span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> invoiced_on);</code></pre>
+  <aside class="notes"><p>A named window keeps two functions on the same partition readable. LAG returns NULL on the first row of each partition: say what NULL means in the result before someone sums it.</p></aside>
+</section>
+
+<section class="slide" id="incremental-predicate" data-lo="LO2" data-label="Incremental predicate" data-minutes="5" data-n="30" data-session="3">
+  <div class="kicker">What changed since last time?</div>
+  <h2>Select changes by when they changed, not by the date of the business event</h2>
+  <div class="cols cols-2">
+    <div class="stack">
+      <div class="card c-coral flat"><h4>By business date</h4><p class="small mb0"><code>WHERE invoiced_on &gt; :last_load</code> never sees an old invoice that was paid today, or one keyed in late.</p></div>
+      <div class="card c-teal flat"><h4>By change time</h4><p class="small mb0"><code>WHERE updated_at &gt; :watermark</code> sees every new and changed row since the last load, whatever its business date.</p></div>
+    </div>
+    <ul class="bullets small">
+      <li>The <b>watermark</b> is the largest <code>updated_at</code> already loaded, stored after each load.</li>
+      <li>Late records are normal: a branch that keys in orders a week later is still selling.</li>
+      <li>A monthly report cut on the delivery date moves sales between months.</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>This is the idea most often missed in practice. The Lab 1.3 stretch asks participants to prove it on the extracts. Day 2 stores the watermark as load state.</p></aside>
+</section>
+
+<section class="slide" id="ten-figures" data-lo="LO2" data-label="Ten figures" data-minutes="2" data-n="31" data-session="3">
+  <div class="kicker">Lab 1.3, the graded lab</div>
+  <h2>Ten figures in one notebook, without AI</h2>
+  <ul class="bullets">
+    <li>Graded: your trainer marks the run and asks you to explain one step.</li>
+    <li>Checks say PASS or "not yet"; they never show the expected value.</li>
+    <li>Write each figure's SQL so that someone else can rerun it.</li>
+  </ul>
+  <aside class="notes"><p>Graded: mark the run in class and ask each participant to explain one step of their own code. No variant sheet is written yet (see the README, Assessment). Collect the notebook at the end. Documentation pages are allowed; assistants and generated SQL are not.</p></aside>
+</section>
+
+<section class="slide" id="check-windows" data-label="Checkpoint" data-lo="LO2" data-minutes="3" data-n="32" data-session="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which query keeps one row per invoice?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2" data-id="check-windows-q1">
+    <p class="lead">Some invoices appear twice with the same status and the same updated_at, because one file was delivered twice. You need exactly one row per invoice, the latest.</p>
+    <div class="opts">
+      <div class="opt" data-ok data-k="A">ROW_NUMBER over invoice_id, ordered by updated_at and then extracted_at, keep 1</div>
+      <div class="opt" data-why="Ties on updated_at get the same rank, so both copies survive the filter" data-k="B">RANK over invoice_id, ordered by updated_at, keep 1</div>
+      <div class="opt" data-why="Collapses the rows but loses the other columns of the latest version" data-k="C">GROUP BY invoice_id with max(updated_at)</div>
+      <div class="opt" data-why="Removes the copies but keeps every older version of each invoice" data-k="D">SELECT DISTINCT over all columns</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> ROW_NUMBER gives exactly one row number 1 per partition, and the tie-break decides which copy it is.</div>
+  </div>
+  <aside class="notes"><p>Answer: ROW_NUMBER with the tie-break. DISTINCT is the most common wrong answer: it removes the copy but keeps the open version beside the paid one.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-3" data-auto="lab" data-lab="1.3" data-minutes="45" data-label="Lab 1.3" data-n="33" data-session="3">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.3 · 45 min</div><h2>Query raw extracts with window functions (AI-off)</h2><p class="lead small">Entry lab, graded, AI-off: remove re-sent copies, keep each line's latest status, find late records and reproduce ten reference figures for the finance lead.</p><a class="nb" href="../labs/D1_3.ipynb">D1_3.ipynb</a></div><ul class="checklist"><li>Count raw lines and re-sent copies <span class="min">6 min</span></li><li>Keep the latest version of each line with ROW_NUMBER <span class="min">9 min</span></li><li>Find late records and changed statuses <span class="min">8 min</span></li><li>Net revenue per month on the latest versions <span class="min">8 min</span></li><li>Rolling seven-day revenue and each customer's first order month <span class="min">10 min</span></li><li>Compare your three months with the legacy report <span class="min">4 min</span></li><li class="stretch">✱ Stretch: Write the predicate the weekly load should use, and show that it picks up every late record a predicate on order date misses.</li></ul></div>
+  <aside class="notes"><p>Graded and AI-off. Watch for: DISTINCT in place of ROW_NUMBER; a late-record count based on extract dates instead of updated_at; revenue computed with a division that turns decimals into floating point (the notebook uses multiplication by 0.01). Anyone stuck at step 2 continues from the reference table the safety net loads; they lose the marks for that step only.</p></aside>
+</section>
+
+<!-- ======================= SESSION 4 ======================= -->
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1" data-n="34">
+  <div class="kicker">Session 4</div>
+  <h1>Columnar files and partitioning</h1>
+  <ul class="bullets outcomes"><li>Explain why columnar files read less than row files for analytical queries</li><li>Partition a table by the column most queries filter on</li><li>Measure files read and query time, and label timings as machine-dependent</li></ul>
+  <div class="sess-no">04</div>
+</section>
+
+<section class="slide" id="debrief-ten-figures" data-lo="LO2" data-label="Debrief 1.3" data-minutes="4" data-n="35" data-session="4">
+  <div class="kicker">Debrief of Lab 1.3</div>
+  <h2>February was overstated by more than a third</h2>
+  <table class="t small">
+    <tr><th>Month</th><th class="num">Legacy report</th><th class="num">Latest versions, completed</th></tr>
+    <tr><td>January</td><td class="num">18,446,519.07</td><td class="num">18,122,922.22</td></tr>
+    <tr class="hl"><td>February</td><td class="num">23,590,750.79</td><td class="num">17,150,838.98</td></tr>
+    <tr><td>March</td><td class="num">19,642,638.16</td><td class="num">19,550,064.85</td></tr>
+  </table>
+  <ul class="bullets small mt">
+    <li>February holds the re-sent extract and every status version; the legacy report summed them all.</li>
+    <li>January and March differ by the months being cut on extract date and by cancelled and returned lines.</li>
+  </ul>
+  <aside class="notes"><p>Numbers from the Lab 1.3 solution run on the published data (revenue only; cost comes on Day 3). Ask a participant to explain the January difference before you do: lines ordered at the end of January arrive in February's extracts, and the legacy report also counted cancelled and returned lines.</p></aside>
+</section>
+
+<section class="slide" id="rows-or-columns" data-lo="LO1 LO2" data-label="Rows or columns" data-minutes="3" data-n="36" data-session="4">
+  <div class="kicker">Columnar files</div>
+  <h2>An analytical query reads a few columns of many rows; store it that way</h2>
+  <div class="cols cols-2">
+    <div class="stack">
+      <div class="card c-coral flat"><h4>Row file (CSV)</h4><p class="small mb0">Every query parses every byte of every row, as text.</p></div>
+      <div class="card c-teal flat"><h4>Column file (Parquet)</h4><p class="small mb0">Each column stored together, typed, encoded, compressed; a query reads only its columns.</p></div>
+    </div>
+    <div class="stack">
+      <div class="stat"><div class="big">2.17 MB</div><div class="lbl">60,000 stock movements as CSV</div></div>
+      <div class="stat"><div class="big">0.49 MB</div><div class="lbl">the same rows as Parquet</div></div>
+    </div>
+  </div>
+  <aside class="notes"><p>The two sizes come from labs/_tools/slide_figures.py, a synthetic stock-movement table, not the lab's sales lines; the lab measures its own. Compression depends on the data: repeated codes and dates compress well, free text less.</p></aside>
+</section>
+
+<section class="slide" id="inside-parquet" data-lo="LO2" data-label="Inside Parquet" data-minutes="3" data-n="37" data-session="4">
+  <div class="kicker">Inside a Parquet file</div>
+  <h2>Row groups, column chunks and statistics let a reader skip</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>File</b>Footer with the schema and statistics</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Row group</b>A block of rows; min and max per column</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Column chunk</b>One column of the block, encoded and compressed</div>
+  </div>
+  <p class="lead mt">A filter on a column skips every row group whose minimum and maximum exclude the value, without reading it.</p>
+  <aside class="notes"><p>Skipping works best when the file is sorted by the filtered column. Partitioning (next slide) is the coarser version of the same idea: whole files skipped by folder. Sources: Apache Parquet documentation, file format.</p></aside>
+</section>
+
+<section class="slide" id="partition-pruning" data-lo="LO2" data-label="Partitions" data-minutes="3" data-n="38" data-session="4">
+  <div class="kicker">Partitioning</div>
+  <h2>A partition column in the folder name lets a query skip whole files</h2>
+  <div class="cols cols-2">
+    <pre class="code s" data-file="layout"><code class="language-bash">moves/
+  month=2025-01/data_0.parquet
+  month=2025-02/data_0.parquet
+  ...
+  month=2025-12/data_0.parquet</code></pre>
+    <div class="stack">
+      <pre class="code s" data-file="EXPLAIN ANALYZE, month = '2025-06'"><code class="language-bash">Scanning Files: 1/12</code></pre>
+      <p class="small">The value lives in the folder name, not in the file: tell the reader with <code>hive_partitioning</code>.</p>
+    </div>
+  </div>
+  <aside class="notes"><p>The stock-movement example has twelve monthly partitions; a one-month query scans one of twelve files (labs/_tools/slide_figures.py). In Lab 1.4 participants measure their own layout. Sources: DuckDB documentation, Hive partitioning.</p></aside>
+</section>
+
+<section class="slide" id="choose-the-partition" data-lo="LO2" data-label="Which column" data-minutes="3" data-n="39" data-session="4">
+  <div class="kicker">Which column?</div>
+  <h2>Partition on a low-cardinality column that most queries filter on</h2>
+  <table class="t small">
+    <tr><th>Candidate</th><th>Values</th><th>Verdict</th></tr>
+    <tr><td>Month of the order</td><td>12 a year</td><td>Good: finance filters by month</td></tr>
+    <tr><td>Branch</td><td>3</td><td>Good only if most queries are per branch</td></tr>
+    <tr><td>Order number</td><td>Thousands</td><td>Bad: tiny files, no query filters on it</td></tr>
+    <tr><td>Exact timestamp</td><td>Millions</td><td>Bad: one file per event</td></tr>
+  </table>
+  <aside class="notes"><p>Too many partitions produce the small-file problem: each file has a fixed cost to open and read its footer. Day 4 compacts small files in the table format.</p></aside>
+</section>
+
+<section class="slide" id="honest-timings" data-lo="LO1" data-label="Timings" data-minutes="2" data-n="40" data-session="4">
+  <div class="kicker">Measuring</div>
+  <h2>Report files and bytes read; label every timing with its machine</h2>
+  <ul class="bullets">
+    <li>Files and bytes read do not depend on the laptop; milliseconds do.</li>
+    <li>Run three times and keep the fastest: the first run warms the cache.</li>
+    <li>Compare ratios on one machine, never seconds across machines.</li>
+  </ul>
+  <aside class="notes"><p>This habit is assessed in the capstone README: run times must say where they were measured. It also prepares Day 2, Session 3, where the question is whether one machine is enough.</p></aside>
+</section>
+
+<section class="slide" id="check-columnar" data-lo="LO2" data-minutes="3" data-n="41" data-session="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which layout serves this query best?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2" data-id="check-columnar-q1">
+    <p class="lead">Procurement asks one question many times a day: units received per item for one month. The stock movements are three years of daily CSV files.</p>
+    <div class="opts">
+      <div class="opt" data-why="Keeps parsing every byte of every file on every query" data-k="A">Keep the CSV files and add more memory</div>
+      <div class="opt" data-why="Creates thousands of tiny files, and no query filters on the movement id" data-k="B">Parquet partitioned by movement id</div>
+      <div class="opt" data-ok data-k="C">Parquet partitioned by month</div>
+      <div class="opt" data-why="Reads the right columns but still scans three years to find one month" data-k="D">One large Parquet file, unsorted</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The filter is a month, so a month partition lets the reader skip every other file, and columnar storage reads only the item and unit columns.</div>
+  </div>
+  <aside class="notes"><p>Answer: partitioned by month. Ask what changes if the question were per item across all months: then sorting by item inside the files helps more than the partition.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-4" data-auto="lab" data-lab="1.4" data-minutes="30" data-label="Lab 1.4" data-n="42" data-session="4">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.4 · 30 min</div><h2>Partitioned Parquet: measure what a query reads</h2><p class="lead small">Addition to the entry's lab lines: write the cleaned lines to Parquet partitioned by month, then measure the files a query touches and its time against the CSV extracts.</p><a class="nb" href="../labs/D1_4.ipynb">D1_4.ipynb</a></div><ul class="checklist"><li>Write the cleaned zone to Parquet, partitioned by month <span class="min">6 min</span></li><li>Compare the size of the CSV and Parquet files <span class="min">5 min</span></li><li>Count the files a one-month query reads, with and without the partition <span class="min">8 min</span></li><li>Time the same query on CSV and Parquet three times each <span class="min">8 min</span></li><li>Record the results with your machine noted <span class="min">3 min</span></li><li class="stretch">✱ Stretch: Partition by branch instead and say which layout finance's monthly query prefers, with your numbers.</li></ul></div>
+  <aside class="notes"><p>AI-tutor from here. Expect small differences in size and time between laptops and Colab; that is the point of step 5. If someone's EXPLAIN text shows no "Scanning Files" line, they read the partitioned folder without hive_partitioning or without the month filter.</p></aside>
+</section>
+
+<section class="slide" id="wrap-up" data-minutes="2" data-n="43" data-session="4">
+  <div class="kicker">Day 1 · wrap-up</div>
+  <h2>Three things to keep</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Raw stays raw</h4><p class="small mb0">Keep what was delivered; type and fix in the cleaned zone, with a quarantine that adds up.</p></div>
+    <div class="card c-coral"><h4>One version per key</h4><p class="small mb0">ROW_NUMBER with a tie-break keeps the latest version once; copies and versions are different things.</p></div>
+    <div class="card c-purple"><h4>Change time, not business date</h4><p class="small mb0">Incremental loads select by when a row changed; late records are normal.</p></div>
+  </div>
+  <aside class="notes"><p>Ask each participant for the one figure from Lab 1.3 they would show the finance lead first, and why.</p></aside>
+</section>
+
+<section class="slide dark" id="next" data-label="Next" data-minutes="1" data-n="44" data-session="4">
+  <div class="kicker">Next</div>
+  <h2>Day 2: Ingestion and change</h2>
+  <p class="lead">Loads that can run twice: files, a paginated API and a change feed with history. Finish Lab 1.4 if needed, and read the Lab 2.2 introduction.</p>
+  <aside class="notes"><p>Guided self-study after Day 1 (60 minutes): finish Lab 1.4, then rerun Lab 1.3's stretch on the incremental predicate. Remind them that Lab 2.2 is graded.</p></aside>
+</section>
+</div>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:20:49Z","version":"2027.1.0","commit":"b2439be"},"course":{"id":"dev-dat-201","code":"DEV-DAT-201","title":"Modern Data Engineering","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-201/","repo":"SDAIAAcademy/dev-dat-201","home":"../index.html"},"deck":{"id":"day1","kind":"day","day":1,"label":"Day 1","title":"Platform shapes and analytical SQL","prev":null,"next":"day2.html","md":"day1.md","alt":{}},"sessions":[{"n":1,"label":"Session 1","title":"Transactional and analytical systems, and ELT","slide":"s1","outcomes":["Distinguish transactional, warehouse, lake and lakehouse platforms by the workload each serves","Explain extract, load, transform and where each step runs","Query raw CSV extracts in place with a single-node engine"],"minutes":60,"lab":{"id":"1.1","title":"Place the workloads, then read the extracts in place","minutes":30,"href":"../labs/D1_1.ipynb"}},{"n":2,"label":"Session 2","title":"Raw, cleaned and served zones","slide":"s2","outcomes":["Separate raw, cleaned and served data by who may change and who may read each","Type raw text columns and send rows that fail into quarantine with a reason","Trace a served figure back to the raw rows it came from"],"minutes":55,"lab":{"id":"1.2","title":"Build the three zones and quarantine bad rows","minutes":30,"href":"../labs/D1_2.ipynb"}},{"n":3,"label":"Session 3","title":"Window functions and incremental predicates","slide":"s3","outcomes":["Keep the latest version of each record with ROW_NUMBER over a partition","Compute running and rolling figures with window frames","Select new and changed rows by update time, not by business date"],"minutes":70,"lab":{"id":"1.3","title":"Query raw extracts with window functions (AI-off)","minutes":45,"href":"../labs/D1_3.ipynb"}},{"n":4,"label":"Session 4","title":"Columnar files and partitioning","slide":"s4","outcomes":["Explain why columnar files read less than row files for analytical queries","Partition a table by the column most queries filter on","Measure files read and query time, and label timings as machine-dependent"],"minutes":55,"lab":{"id":"1.4","title":"Partitioned Parquet: measure what a query reads","minutes":30,"href":"../labs/D1_4.ipynb"}}],"slides":[{"id":"title","n":1,"title":"Platform shapes and analytical SQL","kind":"title","session":0,"hash":"a5c8662e","md":"#### [day1#title] Platform shapes and analytical SQL\n\n*SDAIA Academy · Modern Data Engineering*\n\nDay 1: Where the margin report's numbers come from, read in place with SQL\n\nAI Engineering Track · 4 teaching days + capstone day · 4 sessions · 4 labs · DEV-DAT-201","notes":"Welcome the room. Two questions by show of hands: who has written a window function, and who has had a report's number questioned by the person who reads it. This is a 200-level course: participants write SQL joins and grouping (FND-DAT-101) and use a shell, git and uv (FND-PRG-102). Day 1 moves fast through platforms and spends its time on SQL that reads raw data honestly.","minutes":2,"lo":[]},{"id":"four-days-one-pipeline","n":2,"title":"Four days build one batch pipeline; the fifth re-runs and defends it","kind":"content","session":0,"hash":"92165635","md":"#### [day1#four-days-one-pipeline] Four days build one batch pipeline; the fifth re-runs and defends it\n\n*The course at a glance*\n\n- **Day 1 · Read.** Platform shapes, zones, window functions, columnar files.\n- **Day 2 · Load.** Idempotent loads, an API and a change feed with history, classification.\n- **Day 3 · Model.** Grain, a tested star schema, a contract, reviewing generated SQL.\n- **Day 4 · Run.** Orchestration, an open table format, a second engine, erasure.\n\n> **Capstone day.** The margin mart from raw sources to an open table format, re-run by the assessor from a clean checkout and defended for ten minutes.","notes":"One sentence per day. Say that each day adds one capstone criterion, and that the assessor will re-run the participant's repository from a clean checkout: anything that only works on their laptop fails.","minutes":2,"lo":[]},{"id":"ai-policy","n":3,"title":"AI off for the first SQL and the supervised check, a tutor in the other labs, anything in the capstone","kind":"content","session":0,"hash":"473cb03a","md":"#### [day1#ai-policy] AI off for the first SQL and the supervised check, a tutor in the other labs, anything in the capstone\n\n*How this course uses AI*\n\n- **AI off.** The supervised check and the first SQL lab, Lab 1.3: your first graded SQL is your own.\n- **AI tutor.** In every other lab an assistant may explain an error or an idea. It does not write your solution.\n- **AI full.** In the capstone any tool is allowed. You review and defend any agent-written code.","notes":"The policy is the catalog entry's, as written: AI-off for the supervised check and the first SQL lab (Lab 1.3), AI-tutor in the other labs, AI-full in the capstone.","minutes":1,"lo":[]},{"id":"the-trading-company","n":4,"title":"A catering-supplies distributor whose margin report nobody trusts","kind":"content","session":0,"hash":"a92a3646","md":"#### [day1#the-trading-company] A catering-supplies distributor whose margin report nobody trusts\n\n*One case study all week*\n\nThe trading company sells commercial kitchen and catering supplies to restaurants, cafes, hotel kitchens and shops in one region. Finance has stopped believing the monthly margin report.\n\n- **Sales extracts.** A CSV file each week of the order lines that changed.\n- **Supplier API.** Paginated, changes since a date.\n- **Cost change feed.** Every change to a supplier's item cost.\n- **Customer file.** Some customers are sole traders.","notes":"Everything is synthetic, generated with a fixed seed by labs/prepare_data.py; the company has no name on purpose, and every code is invented: branches BR-1 to BR-3, items IT-0001, suppliers SUP-001, customers CU-00001. The people are roles only: the finance lead who reads the report, the procurement data owner who runs the API and the cost database, the data protection officer, the platform lead. The participant is the data engineer. Problems are planted in the data; do not list them.","minutes":2,"lo":[]},{"id":"setup-check","n":5,"title":"Clone, sync, run the first cell","kind":"content","session":0,"hash":"233919f3","md":"#### [day1#setup-check] Clone, sync, run the first cell\n\n*Lab environment*\n\n1. Colab: open Lab 1.1 from the course page; the first cell clones the repository and installs the packages.\n2. Laptop: clone, then `uv sync` in `labs/`; the data is generated by the first cell in about a second.\n3. No model key and no large download: the labs need the packages only.\n\n```bash\n# file: terminal (laptop option)\ngit clone https://github.com/SDAIAAcademy/dev-dat-201\ncd dev-dat-201/labs\nuv sync\nuv run jupyter lab\n```","notes":"Everyone runs the first cell of Lab 1.1 now. Common failures: Windows paths that are too long (set UV_PROJECT_ENVIRONMENT to a short folder before uv sync, and DD201_WORK to a short folder for the labs' work files); a proxy that blocks the package index (use Colab). The packages are DuckDB, Polars, dbt with its DuckDB adapter, Dagster and the deltalake library; the first sync takes a few minutes.","minutes":2,"lo":[]},{"id":"agenda","n":6,"title":"Platform shapes and analytical SQL","kind":"content","session":0,"hash":"8ad7ba56","md":"#### [day1#agenda] Platform shapes and analytical SQL\n\n*Today*\n\n- **Session 1 · Transactional and analytical systems, and ELT**: Why the sales system cannot answer the margin question, which platform shape can, and why the data is loaded before it is transformed\n- **Session 2 · Raw, cleaned and served zones**: Three zones with three owners: the untouched extracts, a typed and checked copy, and the tables people read\n- **Session 3 · Window functions and incremental predicates**: Latest versions, running and rolling figures, and the predicate that finds late records\n- **Session 4 · Columnar files and partitioning**: Why analytical queries read less from columnar files, and how a partition lets them skip whole files","notes":"","minutes":1,"lo":[]},{"id":"s1","n":7,"title":"Transactional and analytical systems, and ELT","kind":"section","session":1,"hash":"182986ac","md":"#### [day1#s1] Transactional and analytical systems, and ELT\n\n*Session 1*\n\n- Distinguish transactional, warehouse, lake and lakehouse platforms by the workload each serves\n- Explain extract, load, transform and where each step runs\n- Query raw CSV extracts in place with a single-node engine","notes":"","minutes":1,"lo":["LO1","LO2"]},{"id":"two-kinds-of-work","n":8,"title":"A sales system is built for many small writes; a margin report is one large read","kind":"content","session":1,"hash":"c4f5f625","md":"#### [day1#two-kinds-of-work] A sales system is built for many small writes; a margin report is one large read\n\n*Why the sales system cannot answer*\n\n|  | Transactional (OLTP) | Analytical (OLAP) |\n| --- | --- | --- |\n| Typical question | Reserve 12 pans for this order, now | Margin by branch and month, last three years |\n| Rows touched | A few, by key | Millions, by scan |\n| Shape of the data | Normalised, current state | Denormalised, history kept |\n| What matters | Every commit correct and fast | Throughput over whole columns |\n| Storage | Rows together | Columns together |","notes":"Ask: what happens to the order screen if finance runs a three-year margin query on the sales database at the end of the month? The two workloads fight for the same disks and locks. That is the oldest reason analytical data lives elsewhere.","minutes":3,"lo":["LO1"]},{"id":"four-platform-shapes","n":9,"title":"Four platform shapes, each answering a different need","kind":"content","session":1,"hash":"787abc50","md":"#### [day1#four-platform-shapes] Four platform shapes, each answering a different need\n\n*Where analytical data lives*\n\n- **Transactional.** Current state, many small consistent writes. The source of most data here.\n- **Warehouse.** Cleaned, modelled tables with history, queried with SQL by many readers.\n- **Lake.** Files of any shape kept as delivered: cheap, replayable, no schema until read.\n- **Lakehouse.** Open table formats over lake files: warehouse guarantees, several engines on one copy.\n\n> **Shapes, not products.** One product can offer several shapes; the decision is which guarantees a workload needs.","notes":"Draw the line between lake and lakehouse carefully: a lake is files; a lakehouse adds a transaction log over those files (snapshots, schema, time travel), which is Day 4. Keep vendor names out of the placement exercise: the question is the workload's needs.","minutes":4,"lo":["LO1"]},{"id":"elt-not-etl","n":10,"title":"Load the raw data first, then transform it where it lands","kind":"content","session":1,"hash":"04a47fcb","md":"#### [day1#elt-not-etl] Load the raw data first, then transform it where it lands\n\n*Extract, load, transform*\n\n1. **Extract** Copy out of the source: files, an API, a change feed\n2. **Load** Keep it as delivered, with where and when it came from\n3. **Transform** Type, clean, model, test, in SQL, as versioned code\n\n- Transforming last means a wrong rule is fixed by re-running it over the raw data.\n- Transforming before loading (ETL) loses what the rule threw away.","notes":"ELT became the default because analytical engines got cheap and fast enough to transform inside them. The cost: raw data is kept, so it must be classified and protected from day one. That returns in Session 2.4.","minutes":3,"lo":["LO1"]},{"id":"read-in-place","n":11,"title":"Query files where they lie before deciding to load them","kind":"content","session":1,"hash":"72911834","md":"#### [day1#read-in-place] Query files where they lie before deciding to load them\n\n*A single-node analytical engine*\n\n```python\n# file: python · stock movements, a parallel example\nimport duckdb\ncon = duckdb.connect()\ncon.sql(\"\"\"\n  SELECT kind, count(*) AS moves, sum(qty) AS units\n  FROM read_csv('moves/*.csv',\n                all_varchar = true,\n                union_by_name = true,\n                filename = true)\n  GROUP BY kind ORDER BY kind\"\"\").show()\n```\n\n- **all_varchar.** Read text as text; type it later, on purpose.\n- **union_by_name.** Files with different columns line up by name.\n- **filename.** Every row remembers its file.","notes":"The example is the warehouse's stock movement files, not the sales extracts of the lab. DuckDB and Polars both read CSV and Parquet in place; the labs use DuckDB for SQL. Point out that a type guessed by the reader (a date, a price as a double) is a decision taken for you. Sources: DuckDB documentation, CSV import.","minutes":3,"lo":["LO2"]},{"id":"sources-and-cadence","n":12,"title":"Four sources, four cadences, one report","kind":"content","session":1,"hash":"c35ae845","md":"#### [day1#sources-and-cadence] Four sources, four cadences, one report\n\n*What arrives, and when*\n\n| Source | Arrives as | Cadence | What can go wrong |\n| --- | --- | --- | --- |\n| Sales system | CSV of changed order lines | Weekly | A file sent twice; a column added |\n| Supplier API | JSON pages, changes since a date | Month end | A rate limit; a field added |\n| Procurement database | Change feed of item costs | Monthly files | An event delivered twice |\n| Customer file | CSV plus a change list | On request | Personal fields nobody needs |","notes":"Each row of this table becomes a lab: the extracts on Day 1 and 2.1, the API and the feed in 2.2, the customer file in 2.4. Ask which of these the margin report needs at all: the customer's contact details are not on the list, and that matters on Day 2.","minutes":3,"lo":["LO1"]},{"id":"check-platform","n":13,"title":"Where does this workload belong?","kind":"quiz","session":1,"hash":"0dfcca25","md":"#### [day1#check-platform] Where does this workload belong?\n\n*Checkpoint*\n\n**Question:** The returns desk wants every photo of damaged goods kept for two years, untouched, so that a model can be trained on them later. Which platform shape fits?\n\n- A. Transactional database\n- B. Lake\n- C. Warehouse\n- D. Lakehouse table","notes":"Answer: lake. If many pick lakehouse, ask what a transaction log would record about photos nobody updates or queries with SQL.","minutes":3,"lo":["LO1"]},{"id":"lab-1-1","n":14,"title":"Place the workloads, then read the extracts in place","kind":"lab","session":1,"hash":"9c17749e","md":"#### [day1#lab-1-1] Place the workloads, then read the extracts in place\n\nLab 1.1 · 30 min\n\nAddition to the entry's lab lines, AI-tutor: place eight of the trading company's workloads on four platform shapes, then count and inspect the raw weekly extracts with DuckDB without loading them.\n\n[D1_1.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D1_1.ipynb)\n\n- [ ] Read the case brief and the eight workloads (4 min)\n- [ ] Place each workload and write a one-line reason (10 min)\n- [ ] Query the extracts in place: rows and columns per file (10 min)\n- [ ] Note two things in the raw data that would mislead a report (6 min)\n- [ ] ✱ Stretch: Find the extract whose header differs from the others and say what changed.","notes":"AI-tutor. Walk the room during the placement: the debate between warehouse and lakehouse for workload 4 is the useful one; the answer turns on several engines and versions. In step 3 the common error is a path: mde.raw_glob() gives the pattern. Expect someone to notice that one file has an extra column; ask them to hold it for Day 2.","minutes":30,"lo":[]},{"id":"s2","n":15,"title":"Raw, cleaned and served zones","kind":"section","session":2,"hash":"4744d03e","md":"#### [day1#s2] Raw, cleaned and served zones\n\n*Session 2*\n\n- Separate raw, cleaned and served data by who may change and who may read each\n- Type raw text columns and send rows that fail into quarantine with a reason\n- Trace a served figure back to the raw rows it came from","notes":"","minutes":1,"lo":["LO2"]},{"id":"three-zones","n":16,"title":"Raw, cleaned and served: three zones with three owners","kind":"content","session":2,"hash":"374eec54","md":"#### [day1#three-zones] Raw, cleaned and served: three zones with three owners\n\n*Layered zones*\n\n- **Raw.** Exactly as delivered. Nobody edits it. Kept for replay and evidence.\n- **Cleaned.** Typed, checked, one version per record. Owned by the data engineers.\n- **Served.** Modelled for a reader: the margin mart. Owned with its consumer.\n\n> **Other names.** Bronze, silver and gold; landing, staging and marts. The names vary; the separation does not.","notes":"The test of a zone is who may change it and who may read it. Finance reads served only. The data engineer changes cleaned and served, through code. Nobody changes raw. Ask: where would you fix a wrong price that a branch keyed in? Not in raw: in the source, or in a documented correction rule in cleaned.","minutes":5,"lo":["LO2"]},{"id":"raw-is-evidence","n":17,"title":"Keep raw as text, with the file it came from","kind":"content","session":2,"hash":"dcead0f6","md":"#### [day1#raw-is-evidence] Keep raw as text, with the file it came from\n\n*The raw zone*\n\n- **Text in, types later:** a reader's guess turns `2026-02-30` into an error or a NULL, silently.\n- **The file name is lineage:** every served number can be traced to the files that fed it.\n- **A view over files** costs nothing and cannot be edited by mistake.\n- **Replay:** when a cleaning rule changes, the cleaned zone is rebuilt from raw.","notes":"In Lab 1.2 the raw zone is a DuckDB view over the CSV files. In production it is usually object storage with write-once permissions. The point is the same: raw is never the place where data gets fixed.","minutes":3,"lo":["LO2"]},{"id":"try-cast","n":18,"title":"TRY_CAST lets good rows through and marks the bad ones","kind":"content","session":2,"hash":"961248aa","md":"#### [day1#try-cast] TRY_CAST lets good rows through and marks the bad ones\n\n*From raw to cleaned*\n\n```sql\n-- file: sql · supplier invoices, a parallel example\nSELECT invoice_id,\n       TRY_CAST(invoiced_on AS DATE)  AS invoiced_on,\n       TRY_CAST(amount AS DECIMAL(12,2)) AS amount,\n       invoiced_on AS invoiced_on_text\nFROM raw.invoices;\n-- a value present as text but NULL once\n-- typed is a failure, not a missing value\n```\n\n- **CAST.** One bad value stops the whole query; the error names a value, not the rows.\n- **TRY_CAST.** The bad value becomes NULL; keep the text beside it so you can tell failure from absence.","notes":"The parallel example is supplier invoices, not the sales lines. The subtle bit is the last comment: NULL after TRY_CAST means either \"was empty\" or \"failed to parse\". Keeping the text column lets the rule tell them apart. Participants meet exactly this in Lab 1.2 step 2.","minutes":5,"lo":["LO2"]},{"id":"quarantine","n":19,"title":"Every rejected row goes to quarantine with a reason","kind":"content","session":2,"hash":"aa44eec5","md":"#### [day1#quarantine] Every rejected row goes to quarantine with a reason\n\n*Nothing disappears*\n\n| Rule | Reason recorded | Who acts |\n| --- | --- | --- |\n| Date does not parse | `invoiced_on not a date` | The source owner corrects and re-sends |\n| Amount not positive | `amount not positive` | Finance decides: credit note or error |\n| Unknown supplier | `supplier not in master` | Procurement adds or rejects |\n\n> **The check.** Cleaned rows plus quarantined rows equal raw rows. If not, a rule dropped data silently.","notes":"A quarantine is a table people read, not a log file. Each reason routes to an owner. DEV-DAT-204 turns this into rules with severities and alerting; here one rule set is enough.","minutes":3,"lo":["LO2"]},{"id":"trace-back","n":20,"title":"A served figure you cannot trace is a figure nobody should trust","kind":"content","session":2,"hash":"884eb65c","md":"#### [day1#trace-back] A served figure you cannot trace is a figure nobody should trust\n\n*Lineage by hand*\n\n**Served** One day's revenue → **Cleaned** The rows that summed to it → **Raw** The files those rows came from\n\nIn Lab 1.2 you trace one day back. Count rows and distinct lines per file: if the two differ, or a file appears that should not, the served figure is wrong.","notes":"Do not tell them what the trace will show; they find a re-sent file in the lab. On Day 3 dbt generates this lineage from the code itself.","minutes":3,"lo":["LO2"]},{"id":"zones-as-schemas","n":21,"title":"In a single DuckDB file, the zones are schemas","kind":"content","session":2,"hash":"ee3baced","md":"#### [day1#zones-as-schemas] In a single DuckDB file, the zones are schemas\n\n*On one machine*\n\n```sql\n-- file: sql\nCREATE SCHEMA raw;      -- views over the delivered files\nCREATE SCHEMA cleaned;  -- typed tables and the quarantine\nCREATE SCHEMA served;   -- what finance reads\n```","notes":"Same idea at any scale: separate storage locations and separate permissions. On a laptop, schemas in one file are enough to keep the discipline.","minutes":2,"lo":["LO2"]},{"id":"check-zones","n":22,"title":"Where should the fix go?","kind":"quiz","session":2,"hash":"82b35037","md":"#### [day1#check-zones] Where should the fix go?\n\n*Checkpoint*\n\n**Question:** The supplier invoice files contain three rows whose amount reads \"12,50\" with a comma. Finance needs those invoices in this month's figures. Where does the fix belong?\n\n- A. Edit the three rows in the raw files\n- B. Correct the totals by hand in the served table\n- C. Drop the rows in the cleaned zone\n- D. A documented parsing rule in the cleaned zone, and a request to the source owner","notes":"Answer: the documented rule in cleaned. Discuss whether quarantine would also be right: yes, if finance can wait for a corrected file; no if they need the figures now.","minutes":3,"lo":["LO2"]},{"id":"lab-1-2","n":23,"title":"Build the three zones and quarantine bad rows","kind":"lab","session":2,"hash":"dc530a05","md":"#### [day1#lab-1-2] Build the three zones and quarantine bad rows\n\nLab 1.2 · 30 min\n\nAddition to the entry's lab lines, AI-tutor: keep the extracts untouched as the raw zone, build a typed cleaned zone that sends rows that fail to quarantine with a reason, and serve one daily revenue table from it.\n\n[D1_2.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D1_2.ipynb)\n\n- [ ] Create the raw zone as a view over the files (5 min)\n- [ ] Type every column and count what fails (8 min)\n- [ ] Route failing rows to quarantine with a reason (7 min)\n- [ ] Serve daily revenue and trace one day back to its rows (10 min)\n- [ ] ✱ Stretch: Add a rule that quarantines a line with a discount above 50 percent and count what it catches.","notes":"AI-tutor. In step 2 the trap is counting NULLs that were empty text as failures: compare with the text column. The quarantine holds very few rows; that is realistic. In step 4 make sure everyone reads the trace table and sees the file whose name ends in _r2. Do not explain it yet: Session 3 starts there.","minutes":30,"lo":[]},{"id":"s3","n":24,"title":"Window functions and incremental predicates","kind":"section","session":3,"hash":"b03dc336","md":"#### [day1#s3] Window functions and incremental predicates\n\n*Session 3*\n\n- Keep the latest version of each record with ROW_NUMBER over a partition\n- Compute running and rolling figures with window frames\n- Select new and changed rows by update time, not by business date","notes":"","minutes":1,"lo":["LO2"]},{"id":"versions-not-copies","n":25,"title":"A changed record is a new version; a re-sent record is a copy","kind":"content","session":3,"hash":"6d5c33ce","md":"#### [day1#versions-not-copies] A changed record is a new version; a re-sent record is a copy\n\n*Several rows, one line*\n\n| Invoice | Status | updated_at | File | What it is |\n| --- | --- | --- | --- | --- |\n| INV-0042 | open | day 3 | week 1 | First version |\n| INV-0042 | paid | day 9 | week 2 | A newer version |\n| INV-0042 | paid | day 9 | week 2, sent again | A copy of that version |\n\n- Summing all three counts the invoice three times.\n- Keep one row per key: the latest version, once.","notes":"Parallel example: supplier invoices. The lab's own counts stay for the lab. The distinction matters: a version carries information (the status changed), a copy carries none.","minutes":3,"lo":["LO2"]},{"id":"row-number-latest","n":26,"title":"ROW_NUMBER numbers the versions; keep number one","kind":"content","session":3,"hash":"943ec847","md":"#### [day1#row-number-latest] ROW_NUMBER numbers the versions; keep number one\n\n*Window functions*\n\n```sql\n-- file: sql · supplier invoices\nSELECT * EXCLUDE (rn) FROM (\n  SELECT *,\n         row_number() OVER (\n           PARTITION BY invoice_id            -- one group per key\n           ORDER BY updated_at DESC,          -- newest first\n                    extracted_at DESC         -- tie-break: latest delivery\n         ) AS rn\n  FROM cleaned.invoices)\nWHERE rn = 1;\n```","notes":"Read it aloud: for each invoice, sort its rows newest first, number them, keep the first. A window function computes over a group without collapsing the rows, which is why it can pick a row and keep all its columns. GROUP BY cannot. Sources: DuckDB documentation, window functions.","minutes":4,"lo":["LO2"]},{"id":"rank-or-row-number","n":27,"title":"RANK keeps both copies of a tie; ROW_NUMBER keeps one","kind":"content","session":3,"hash":"57cb4b89","md":"#### [day1#rank-or-row-number] RANK keeps both copies of a tie; ROW_NUMBER keeps one\n\n*The tie trap*\n\n| Row | updated_at | ROW_NUMBER | RANK |\n| --- | --- | --- | --- |\n| paid (week 2) | day 9 | 1 | 1 |\n| paid (week 2, sent again) | day 9 | 2 | 1 |\n| open (week 1) | day 3 | 3 | 3 |","notes":"With RANK, \"WHERE rank = 1\" keeps both the original and the copy. The tie-break column in ORDER BY decides which one ROW_NUMBER keeps; without one, the choice is arbitrary and can change between runs.","minutes":2,"lo":["LO2"]},{"id":"frames","n":28,"title":"A frame says which rows a window sums: by position or by value","kind":"content","session":3,"hash":"eed8c022","md":"#### [day1#frames] A frame says which rows a window sums: by position or by value\n\n*Running and rolling*\n\n```sql\n-- file: sql · daily stock receipts\nSELECT received_on, units,\n  sum(units) OVER (ORDER BY received_on\n    ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS by_rows,\n  sum(units) OVER (ORDER BY received_on\n    RANGE BETWEEN INTERVAL 6 DAY PRECEDING\n              AND CURRENT ROW) AS by_days\nFROM daily_receipts;\n```\n\n- **ROWS.** The six rows before. A day without receipts has no row, so seven rows can span ten days.\n- **RANGE.** The six days before, by the value of the date. A missing day stays missing.","notes":"A rolling seven-day figure is a statement about days, so RANGE over a date is correct. Ask: on which days does the trading company have no sales? Its branches are quieter on one weekday; that is exactly where ROWS goes wrong.","minutes":3,"lo":["LO2"]},{"id":"first-and-previous","n":29,"title":"FIRST_VALUE finds a first event; LAG compares with the previous row","kind":"content","session":3,"hash":"a6053aab","md":"#### [day1#first-and-previous] FIRST_VALUE finds a first event; LAG compares with the previous row\n\n*More window functions*\n\n```sql\n-- file: sql · supplier invoices\nSELECT supplier_code, invoiced_on, amount,\n  first_value(invoiced_on) OVER w AS first_invoice,\n  amount - lag(amount) OVER w     AS change_from_previous\nFROM invoices\nWINDOW w AS (PARTITION BY supplier_code ORDER BY invoiced_on);\n```","notes":"A named window keeps two functions on the same partition readable. LAG returns NULL on the first row of each partition: say what NULL means in the result before someone sums it.","minutes":2,"lo":["LO2"]},{"id":"incremental-predicate","n":30,"title":"Select changes by when they changed, not by the date of the business event","kind":"content","session":3,"hash":"ec283d94","md":"#### [day1#incremental-predicate] Select changes by when they changed, not by the date of the business event\n\n*What changed since last time?*\n\n- **By business date.** `WHERE invoiced_on > :last_load` never sees an old invoice that was paid today, or one keyed in late.\n- **By change time.** `WHERE updated_at > :watermark` sees every new and changed row since the last load, whatever its business date.\n\n- The **watermark** is the largest `updated_at` already loaded, stored after each load.\n- Late records are normal: a branch that keys in orders a week later is still selling.\n- A monthly report cut on the delivery date moves sales between months.","notes":"This is the idea most often missed in practice. The Lab 1.3 stretch asks participants to prove it on the extracts. Day 2 stores the watermark as load state.","minutes":5,"lo":["LO2"]},{"id":"ten-figures","n":31,"title":"Ten figures in one notebook, without AI","kind":"content","session":3,"hash":"2496f454","md":"#### [day1#ten-figures] Ten figures in one notebook, without AI\n\n*Lab 1.3, the graded lab*\n\n- Graded: your trainer marks the run and asks you to explain one step.\n- Checks say PASS or \"not yet\"; they never show the expected value.\n- Write each figure's SQL so that someone else can rerun it.","notes":"Graded: mark the run in class and ask each participant to explain one step of their own code. No variant sheet is written yet (see the README, Assessment). Collect the notebook at the end. Documentation pages are allowed; assistants and generated SQL are not.","minutes":2,"lo":["LO2"]},{"id":"check-windows","n":32,"title":"Which query keeps one row per invoice?","kind":"quiz","session":3,"hash":"a575796e","md":"#### [day1#check-windows] Which query keeps one row per invoice?\n\n*Checkpoint*\n\n**Question:** Some invoices appear twice with the same status and the same updated_at, because one file was delivered twice. You need exactly one row per invoice, the latest.\n\n- A. ROW_NUMBER over invoice_id, ordered by updated_at and then extracted_at, keep 1\n- B. RANK over invoice_id, ordered by updated_at, keep 1\n- C. GROUP BY invoice_id with max(updated_at)\n- D. SELECT DISTINCT over all columns","notes":"Answer: ROW_NUMBER with the tie-break. DISTINCT is the most common wrong answer: it removes the copy but keeps the open version beside the paid one.","minutes":3,"lo":["LO2"]},{"id":"lab-1-3","n":33,"title":"Query raw extracts with window functions (AI-off)","kind":"lab","session":3,"hash":"b75e8443","md":"#### [day1#lab-1-3] Query raw extracts with window functions (AI-off)\n\nLab 1.3 · 45 min\n\nEntry lab, graded, AI-off: remove re-sent copies, keep each line's latest status, find late records and reproduce ten reference figures for the finance lead.\n\n[D1_3.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D1_3.ipynb)\n\n- [ ] Count raw lines and re-sent copies (6 min)\n- [ ] Keep the latest version of each line with ROW_NUMBER (9 min)\n- [ ] Find late records and changed statuses (8 min)\n- [ ] Net revenue per month on the latest versions (8 min)\n- [ ] Rolling seven-day revenue and each customer's first order month (10 min)\n- [ ] Compare your three months with the legacy report (4 min)\n- [ ] ✱ Stretch: Write the predicate the weekly load should use, and show that it picks up every late record a predicate on order date misses.","notes":"Graded and AI-off. Watch for: DISTINCT in place of ROW_NUMBER; a late-record count based on extract dates instead of updated_at; revenue computed with a division that turns decimals into floating point (the notebook uses multiplication by 0.01). Anyone stuck at step 2 continues from the reference table the safety net loads; they lose the marks for that step only.","minutes":45,"lo":[]},{"id":"s4","n":34,"title":"Columnar files and partitioning","kind":"section","session":4,"hash":"897a42a0","md":"#### [day1#s4] Columnar files and partitioning\n\n*Session 4*\n\n- Explain why columnar files read less than row files for analytical queries\n- Partition a table by the column most queries filter on\n- Measure files read and query time, and label timings as machine-dependent","notes":"","minutes":1,"lo":["LO1","LO2"]},{"id":"debrief-ten-figures","n":35,"title":"February was overstated by more than a third","kind":"content","session":4,"hash":"a8a09091","md":"#### [day1#debrief-ten-figures] February was overstated by more than a third\n\n*Debrief of Lab 1.3*\n\n| Month | Legacy report | Latest versions, completed |\n| --- | --- | --- |\n| January | 18,446,519.07 | 18,122,922.22 |\n| February | 23,590,750.79 | 17,150,838.98 |\n| March | 19,642,638.16 | 19,550,064.85 |\n\n- February holds the re-sent extract and every status version; the legacy report summed them all.\n- January and March differ by the months being cut on extract date and by cancelled and returned lines.","notes":"Numbers from the Lab 1.3 solution run on the published data (revenue only; cost comes on Day 3). Ask a participant to explain the January difference before you do: lines ordered at the end of January arrive in February's extracts, and the legacy report also counted cancelled and returned lines.","minutes":4,"lo":["LO2"]},{"id":"rows-or-columns","n":36,"title":"An analytical query reads a few columns of many rows; store it that way","kind":"content","session":4,"hash":"1618f256","md":"#### [day1#rows-or-columns] An analytical query reads a few columns of many rows; store it that way\n\n*Columnar files*\n\n- **Row file (CSV).** Every query parses every byte of every row, as text.\n- **Column file (Parquet).** Each column stored together, typed, encoded, compressed; a query reads only its columns.\n\n- **2.17 MB** 60,000 stock movements as CSV\n- **0.49 MB** the same rows as Parquet","notes":"The two sizes come from labs/_tools/slide_figures.py, a synthetic stock-movement table, not the lab's sales lines; the lab measures its own. Compression depends on the data: repeated codes and dates compress well, free text less.","minutes":3,"lo":["LO1","LO2"]},{"id":"inside-parquet","n":37,"title":"Row groups, column chunks and statistics let a reader skip","kind":"content","session":4,"hash":"599712fa","md":"#### [day1#inside-parquet] Row groups, column chunks and statistics let a reader skip\n\n*Inside a Parquet file*\n\n1. **File** Footer with the schema and statistics\n2. **Row group** A block of rows; min and max per column\n3. **Column chunk** One column of the block, encoded and compressed\n\nA filter on a column skips every row group whose minimum and maximum exclude the value, without reading it.","notes":"Skipping works best when the file is sorted by the filtered column. Partitioning (next slide) is the coarser version of the same idea: whole files skipped by folder. Sources: Apache Parquet documentation, file format.","minutes":3,"lo":["LO2"]},{"id":"partition-pruning","n":38,"title":"A partition column in the folder name lets a query skip whole files","kind":"content","session":4,"hash":"2dd49039","md":"#### [day1#partition-pruning] A partition column in the folder name lets a query skip whole files\n\n*Partitioning*\n\n```bash\n# file: layout\nmoves/\n  month=2025-01/data_0.parquet\n  month=2025-02/data_0.parquet\n  ...\n  month=2025-12/data_0.parquet\n```\n\n```bash\n# file: EXPLAIN ANALYZE, month = '2025-06'\nScanning Files: 1/12\n```\n\nThe value lives in the folder name, not in the file: tell the reader with `hive_partitioning`.","notes":"The stock-movement example has twelve monthly partitions; a one-month query scans one of twelve files (labs/_tools/slide_figures.py). In Lab 1.4 participants measure their own layout. Sources: DuckDB documentation, Hive partitioning.","minutes":3,"lo":["LO2"]},{"id":"choose-the-partition","n":39,"title":"Partition on a low-cardinality column that most queries filter on","kind":"content","session":4,"hash":"9970b652","md":"#### [day1#choose-the-partition] Partition on a low-cardinality column that most queries filter on\n\n*Which column?*\n\n| Candidate | Values | Verdict |\n| --- | --- | --- |\n| Month of the order | 12 a year | Good: finance filters by month |\n| Branch | 3 | Good only if most queries are per branch |\n| Order number | Thousands | Bad: tiny files, no query filters on it |\n| Exact timestamp | Millions | Bad: one file per event |","notes":"Too many partitions produce the small-file problem: each file has a fixed cost to open and read its footer. Day 4 compacts small files in the table format.","minutes":3,"lo":["LO2"]},{"id":"honest-timings","n":40,"title":"Report files and bytes read; label every timing with its machine","kind":"content","session":4,"hash":"361f5d7f","md":"#### [day1#honest-timings] Report files and bytes read; label every timing with its machine\n\n*Measuring*\n\n- Files and bytes read do not depend on the laptop; milliseconds do.\n- Run three times and keep the fastest: the first run warms the cache.\n- Compare ratios on one machine, never seconds across machines.","notes":"This habit is assessed in the capstone README: run times must say where they were measured. It also prepares Day 2, Session 3, where the question is whether one machine is enough.","minutes":2,"lo":["LO1"]},{"id":"check-columnar","n":41,"title":"Which layout serves this query best?","kind":"quiz","session":4,"hash":"f6b0d5ed","md":"#### [day1#check-columnar] Which layout serves this query best?\n\n*Checkpoint*\n\n**Question:** Procurement asks one question many times a day: units received per item for one month. The stock movements are three years of daily CSV files.\n\n- A. Keep the CSV files and add more memory\n- B. Parquet partitioned by movement id\n- C. Parquet partitioned by month\n- D. One large Parquet file, unsorted","notes":"Answer: partitioned by month. Ask what changes if the question were per item across all months: then sorting by item inside the files helps more than the partition.","minutes":3,"lo":["LO2"]},{"id":"lab-1-4","n":42,"title":"Partitioned Parquet: measure what a query reads","kind":"lab","session":4,"hash":"bdc428d5","md":"#### [day1#lab-1-4] Partitioned Parquet: measure what a query reads\n\nLab 1.4 · 30 min\n\nAddition to the entry's lab lines: write the cleaned lines to Parquet partitioned by month, then measure the files a query touches and its time against the CSV extracts.\n\n[D1_4.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D1_4.ipynb)\n\n- [ ] Write the cleaned zone to Parquet, partitioned by month (6 min)\n- [ ] Compare the size of the CSV and Parquet files (5 min)\n- [ ] Count the files a one-month query reads, with and without the partition (8 min)\n- [ ] Time the same query on CSV and Parquet three times each (8 min)\n- [ ] Record the results with your machine noted (3 min)\n- [ ] ✱ Stretch: Partition by branch instead and say which layout finance's monthly query prefers, with your numbers.","notes":"AI-tutor from here. Expect small differences in size and time between laptops and Colab; that is the point of step 5. If someone's EXPLAIN text shows no \"Scanning Files\" line, they read the partitioned folder without hive_partitioning or without the month filter.","minutes":30,"lo":[]},{"id":"wrap-up","n":43,"title":"Three things to keep","kind":"content","session":4,"hash":"a53ebef7","md":"#### [day1#wrap-up] Three things to keep\n\n*Day 1 · wrap-up*\n\n- **Raw stays raw.** Keep what was delivered; type and fix in the cleaned zone, with a quarantine that adds up.\n- **One version per key.** ROW_NUMBER with a tie-break keeps the latest version once; copies and versions are different things.\n- **Change time, not business date.** Incremental loads select by when a row changed; late records are normal.","notes":"Ask each participant for the one figure from Lab 1.3 they would show the finance lead first, and why.","minutes":2,"lo":[]},{"id":"next","n":44,"title":"Day 2: Ingestion and change","kind":"content","session":4,"hash":"d278fc1f","md":"#### [day1#next] Day 2: Ingestion and change\n\n*Next*\n\nLoads that can run twice: files, a paginated API and a change feed with history. Finish Lab 1.4 if needed, and read the Lab 2.2 introduction.","notes":"Guided self-study after Day 1 (60 minutes): finish Lab 1.4, then rerun Lab 1.3's stretch on the incremental predicate. Remind them that Lab 2.2 is graded.","minutes":1,"lo":[]}],"activities":[{"id":"check-platform-q1","slide":"check-platform","type":"single","prompt":"The returns desk wants every photo of damaged goods kept for two years, untouched, so that a model can be trained on them later. Which platform shape fits?","options":[{"key":"A","text":"Transactional database"},{"key":"B","text":"Lake"},{"key":"C","text":"Warehouse"},{"key":"D","text":"Lakehouse table"}],"correct":[1],"explanation":"Files of any shape, kept as delivered and cheap to store, with no schema until someone reads them: that is a lake.","misconceptions":["Treats any stored data as transactional: nothing here is a small consistent write","","Assumes everything must be modelled first: photos have no columns to model yet","Reaches for the newest shape: a table format adds nothing to files that nobody queries with SQL"],"lo":["LO1"]},{"id":"check-zones-q1","slide":"check-zones","type":"single","prompt":"The supplier invoice files contain three rows whose amount reads \"12,50\" with a comma. Finance needs those invoices in this month's figures. Where does the fix belong?","options":[{"key":"A","text":"Edit the three rows in the raw files"},{"key":"B","text":"Correct the totals by hand in the served table"},{"key":"C","text":"Drop the rows in the cleaned zone"},{"key":"D","text":"A documented parsing rule in the cleaned zone, and a request to the source owner"}],"correct":[3],"explanation":"The rule is code that runs on every replay, the raw files stay evidence, and the source owner can fix the cause.","misconceptions":["Edits the evidence: the next replay or audit no longer sees what was delivered","Hides the defect: the served table looks right and the rule exists nowhere else","Throws away rows finance needs, with no record of why",""],"lo":["LO2"]},{"id":"check-windows-q1","slide":"check-windows","type":"single","prompt":"Some invoices appear twice with the same status and the same updated_at, because one file was delivered twice. You need exactly one row per invoice, the latest.","options":[{"key":"A","text":"ROW_NUMBER over invoice_id, ordered by updated_at and then extracted_at, keep 1"},{"key":"B","text":"RANK over invoice_id, ordered by updated_at, keep 1"},{"key":"C","text":"GROUP BY invoice_id with max(updated_at)"},{"key":"D","text":"SELECT DISTINCT over all columns"}],"correct":[0],"explanation":"ROW_NUMBER gives exactly one row number 1 per partition, and the tie-break decides which copy it is.","misconceptions":["","Ties on updated_at get the same rank, so both copies survive the filter","Collapses the rows but loses the other columns of the latest version","Removes the copies but keeps every older version of each invoice"],"lo":["LO2"]},{"id":"check-columnar-q1","slide":"check-columnar","type":"single","prompt":"Procurement asks one question many times a day: units received per item for one month. The stock movements are three years of daily CSV files.","options":[{"key":"A","text":"Keep the CSV files and add more memory"},{"key":"B","text":"Parquet partitioned by movement id"},{"key":"C","text":"Parquet partitioned by month"},{"key":"D","text":"One large Parquet file, unsorted"}],"correct":[2],"explanation":"The filter is a month, so a month partition lets the reader skip every other file, and columnar storage reads only the item and unit columns.","misconceptions":["Keeps parsing every byte of every file on every query","Creates thousands of tiny files, and no query filters on the movement id","","Reads the right columns but still scans three years to find one month"],"lo":["LO2"]}],"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":"day1.md","llms":"../llms.txt"},"tasks":[],"tools":[]},"bridge":{"allowedOrigins":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

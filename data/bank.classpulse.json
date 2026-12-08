@@ -1,0 +1,1559 @@
+{
+  "format": "classpulse-bank",
+  "version": 1,
+  "course": {
+    "name": "Modern Data Engineering",
+    "los": [
+      {
+        "code": "LO1",
+        "description": "Distinguish transactional, warehouse, lake and lakehouse platforms and the workloads each serves, given five described workloads"
+      },
+      {
+        "code": "LO2",
+        "description": "Analyse raw extracts with window functions, deduplication and incremental predicates in analytical SQL, given extracts with duplicates and late records"
+      },
+      {
+        "code": "LO3",
+        "description": "Implement idempotent incremental loads from an API and a change feed, applying merges with type 2 history, given a paginated API and a repeated run of the same load"
+      },
+      {
+        "code": "LO4",
+        "description": "Implement a dimensional model as version-controlled transformations with tests and documentation, given staging tables and the margin requirement"
+      },
+      {
+        "code": "LO5",
+        "description": "Draft a data contract in an open standard and enforce it in the build, given a consumer's requirements and a seeded breaking change"
+      },
+      {
+        "code": "LO6",
+        "description": "Build an orchestrated pipeline into an open table format that recovers from failure by re-running, given an injected mid-run failure"
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "check-platform-q1",
+      "type": "single",
+      "prompt": "The returns desk wants every photo of damaged goods kept for two years, untouched, so that a model can be trained on them later. Which platform shape fits?",
+      "options": [
+        "Transactional database",
+        "Lake",
+        "Warehouse",
+        "Lakehouse table"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO1"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Files of any shape, kept as delivered and cheap to store, with no schema until someone reads them: that is a lake.",
+      "misconceptions": [
+        "Treats any stored data as transactional: nothing here is a small consistent write",
+        "",
+        "Assumes everything must be modelled first: photos have no columns to model yet",
+        "Reaches for the newest shape: a table format adds nothing to files that nobody queries with SQL"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 13
+    },
+    {
+      "id": "check-zones-q1",
+      "type": "single",
+      "prompt": "The supplier invoice files contain three rows whose amount reads \"12,50\" with a comma. Finance needs those invoices in this month's figures. Where does the fix belong?",
+      "options": [
+        "Edit the three rows in the raw files",
+        "Correct the totals by hand in the served table",
+        "Drop the rows in the cleaned zone",
+        "A documented parsing rule in the cleaned zone, and a request to the source owner"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The rule is code that runs on every replay, the raw files stay evidence, and the source owner can fix the cause.",
+      "misconceptions": [
+        "Edits the evidence: the next replay or audit no longer sees what was delivered",
+        "Hides the defect: the served table looks right and the rule exists nowhere else",
+        "Throws away rows finance needs, with no record of why",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 22
+    },
+    {
+      "id": "check-windows-q1",
+      "type": "single",
+      "prompt": "Some invoices appear twice with the same status and the same updated_at, because one file was delivered twice. You need exactly one row per invoice, the latest.",
+      "options": [
+        "ROW_NUMBER over invoice_id, ordered by updated_at and then extracted_at, keep 1",
+        "RANK over invoice_id, ordered by updated_at, keep 1",
+        "GROUP BY invoice_id with max(updated_at)",
+        "SELECT DISTINCT over all columns"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "ROW_NUMBER gives exactly one row number 1 per partition, and the tie-break decides which copy it is.",
+      "misconceptions": [
+        "",
+        "Ties on updated_at get the same rank, so both copies survive the filter",
+        "Collapses the rows but loses the other columns of the latest version",
+        "Removes the copies but keeps every older version of each invoice"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 32
+    },
+    {
+      "id": "check-columnar-q1",
+      "type": "single",
+      "prompt": "Procurement asks one question many times a day: units received per item for one month. The stock movements are three years of daily CSV files.",
+      "options": [
+        "Keep the CSV files and add more memory",
+        "Parquet partitioned by movement id",
+        "Parquet partitioned by month",
+        "One large Parquet file, unsorted"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The filter is a month, so a month partition lets the reader skip every other file, and columnar storage reads only the item and unit columns.",
+      "misconceptions": [
+        "Keeps parsing every byte of every file on every query",
+        "Creates thousands of tiny files, and no query filters on the movement id",
+        "",
+        "Reads the right columns but still scans three years to find one month"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 41
+    },
+    {
+      "id": "check-review-day1-q1",
+      "type": "single",
+      "prompt": "The warehouse's stock counts are corrected days after they are taken. Last night's load stored the largest updated_at it saw. Tonight's load must pick up every new count and every correction.",
+      "options": [
+        "WHERE counted_on > the date of the last load",
+        "WHERE updated_at > the stored watermark",
+        "WHERE counted_on within the last seven days",
+        "ROW_NUMBER over the count id, keep 1"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The change time moves whenever a row changes, whatever its business date; the watermark records how far the last load got.",
+      "misconceptions": [
+        "Misses every correction to a count taken before last night",
+        "",
+        "Re-reads a fixed window and still misses corrections older than it",
+        "Finds the latest version per key but says nothing about what changed since the last load"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 3
+    },
+    {
+      "id": "check-idempotent-q1",
+      "type": "single",
+      "prompt": "The delivery-note load runs nightly. Last night it inserted the rows, then crashed before writing its log row. Tonight it runs again.",
+      "options": [
+        "Insert the rows, then write the log row, as two statements",
+        "Skip any file whose name is already in the landing table",
+        "Write the log row first, then insert the rows",
+        "Insert the rows and the log row in one transaction"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "In one transaction both happen or neither does, so the log always tells the truth about what was loaded.",
+      "misconceptions": [
+        "The log has no row for the file, so tonight's run inserts the same rows a second time",
+        "Names are reused and copies are renamed; the name proves nothing about content",
+        "Moves the risk: a crash after the log row and before the insert loses the file for good",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 11
+    },
+    {
+      "id": "check-scd-q1",
+      "type": "single",
+      "prompt": "The storage-zone load fetched the same twenty items twice because a retry fired after a timeout. Each item's zone is unchanged since the first fetch. What should the second merge do?",
+      "options": [
+        "Nothing: every incoming hash equals the current version's",
+        "Close the twenty current versions and open twenty new ones",
+        "Overwrite the twenty rows in place",
+        "Stop with an error, because the rows were already loaded"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The merge acts on differences only, so a repeated fetch leaves history exactly as it was.",
+      "misconceptions": [
+        "",
+        "Treats a repeated fetch as a change: history gains versions nothing caused",
+        "Turns history into a copy of the source and loses the earlier zones",
+        "Makes a normal retry an error; the load must absorb it without help"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 20
+    },
+    {
+      "id": "check-scale-q1",
+      "type": "single",
+      "prompt": "The stock-movement history is 40 million rows, 2 GB as Parquet, growing 10% a year. The nightly aggregation takes four minutes on one machine and must finish within an hour. A vendor proposes a cluster.",
+      "options": [
+        "Adopt the cluster now, before the data grows",
+        "Rewrite the job for a cluster to make it faster",
+        "Stay on one machine and record the size and run time to watch",
+        "Keep only the last year of movements"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO1"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Every measured limit has a wide margin; the evidence for a move is a threshold you can watch.",
+      "misconceptions": [
+        "Chooses on fashion: no measured limit is near",
+        "Pays the cost of the change for a deadline already met fifteen times over",
+        "",
+        "Throws away history the business may need, to solve a problem that does not exist"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 29
+    },
+    {
+      "id": "check-classify-q1",
+      "type": "single",
+      "prompt": "The visitor log gains a field, emergency_contact_phone. The report built on it counts visits per day and per visiting company.",
+      "options": [
+        "Keep it in the served table in case it is useful later",
+        "Drop it before the served layer and record the decision",
+        "Pseudonymise it and keep it in the served table",
+        "Keep it but hide the column in the dashboard"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The report does not need it, so it does not reach the layer people read; the register says so and the test enforces it.",
+      "misconceptions": [
+        "Keeps personal data the purpose does not need, against the minimum-necessary principle",
+        "",
+        "A pseudonym is for a join key; nothing joins on this phone, so it should not travel at all",
+        "Hides it from one reader but keeps it in the table and in every extract"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 38
+    },
+    {
+      "id": "check-review-day2-q1",
+      "type": "single",
+      "prompt": "An item moved from the cold zone to the dry zone on day 40. The storage-zone history is type 2. Which pair of rows records it correctly?",
+      "options": [
+        "Cold valid until day 40, not current; dry valid from day 40, current",
+        "One row, dry, valid from the first day, current",
+        "Cold valid from the first day, current; dry valid from day 40, current",
+        "Cold valid until the day the load ran; dry valid from that day"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The old version closes at the change time and the new one opens there; exactly one version is current.",
+      "misconceptions": [
+        "",
+        "Overwrites history: movements before day 40 now look as if they were in the dry zone",
+        "Leaves two current versions, so every later join to the current zone doubles",
+        "Uses the load time, so a late load shifts the change to a day it did not happen"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 3
+    },
+    {
+      "id": "check-grain-q1",
+      "type": "single",
+      "prompt": "Before the zone join: 60,000 rows, 60,000 distinct move ids, 1.2 million units. After it: 60,410 rows, 60,000 distinct move ids, 1.21 million units.",
+      "options": [
+        "The join dropped 410 movements",
+        "The join added 410 new movements",
+        "Some movements matched two zone rows; the join fanned out",
+        "The difference is rounding in the units"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "More rows with the same number of distinct keys means some keys now appear more than once.",
+      "misconceptions": [
+        "The distinct count is unchanged, so no movement is missing",
+        "Copies of the same movement are not new data; the grain was one row per movement",
+        "",
+        "Rounding never adds rows; the extra rows are duplicates of existing ids"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 11
+    },
+    {
+      "id": "check-dbt-q1",
+      "type": "single",
+      "prompt": "A change to the stock-movement fact joins the zone table without the date condition. Every move id is still present once per zone version, and no column is NULL.",
+      "options": [
+        "relationships from zone_sk to dim_zone",
+        "unique on move_id",
+        "not_null on zone_sk",
+        "a test that staging quantities are positive"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Without the date condition a movement matches every version of its item's zone, so its id appears more than once.",
+      "misconceptions": [
+        "Every zone_sk the join returns exists in dim_zone, so this test passes",
+        "",
+        "The join returns a zone for every row, so nothing is NULL",
+        "The units in the source are unchanged; only the fact's copy of them grows, and this test reads only the source"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 21
+    },
+    {
+      "id": "check-contract-q1",
+      "type": "single",
+      "prompt": "The stock-on-hand contract promises units as INTEGER. A change makes it DECIMAL(12,3) to allow part-units, and adds a column unit_of_measure.",
+      "options": [
+        "Fail, because a column was added",
+        "Pass, because no column was removed",
+        "Pass, and tell the readers afterwards",
+        "Fail on the type of units, and pass the added column"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "A changed type breaks the promise; an added column breaks nothing. The producer needs a new major version for the first.",
+      "misconceptions": [
+        "The added column is compatible; it is not why the build should stop",
+        "A type change breaks readers who compare or sum the column as an integer",
+        "The contract exists to stop exactly this before it ships, not after",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 31
+    },
+    {
+      "id": "check-review-q1",
+      "type": "single",
+      "prompt": "An agent rewrote the stock fact and reports: \"all 14 tests pass; totals unchanged\". You confirm both. The finance team reads the fact by week.",
+      "options": [
+        "Not yet: reconcile by week and read the diff for date logic",
+        "Accept: the tests and the totals are the evidence",
+        "Reject: agent-written code is not allowed in the fact",
+        "Ask the agent to write more tests and accept if they pass"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Totals can stay right while rows move between weeks; check at the level the reader uses.",
+      "misconceptions": [
+        "",
+        "Passing tests only covers what the tests check; weekly figures are not among them",
+        "Rejecting without evidence teaches nothing and may throw away a good change",
+        "More tests of the same kind check the same things again"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 40
+    },
+    {
+      "id": "check-review-day3-q1",
+      "type": "single",
+      "prompt": "The stock-on-hand contract (1.0.0) promises stock_date DATE, item_code VARCHAR and units INTEGER.",
+      "options": [
+        "Rename item_code to sku",
+        "Add a column reorder_level",
+        "Make units DECIMAL(12,3)",
+        "Store stock_date as text 'YYYY-MM-DD'"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "An added column changes nothing a reader already uses: a minor version.",
+      "misconceptions": [
+        "A rename removes the promised column; every reader of item_code breaks",
+        "",
+        "A new type changes comparisons and sums for every reader",
+        "Readers filtering by date would compare text with dates"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 3
+    },
+    {
+      "id": "check-backfill-q1",
+      "type": "single",
+      "prompt": "The weekly stock asset has partitions W01 to W12. A corrected count for W03 arrived today, in today's file. Fingerprints: W03 differs from its last materialisation, all others match.",
+      "options": [
+        "All twelve weeks, to be safe",
+        "This week's partition, W12",
+        "W03 and every week after it",
+        "W03 only"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The fingerprint says exactly which partition's input changed, and partitions follow the business date.",
+      "misconceptions": [
+        "Re-runs eleven partitions whose inputs did not change",
+        "Puts the correction in the week it arrived, not the week it belongs to",
+        "Partitions after W03 did not change: each week's stock is computed from its own movements",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 11
+    },
+    {
+      "id": "check-delta-q1",
+      "type": "single",
+      "prompt": "The stock table is at version 12. Version 10 was a compaction. Nobody has vacuumed. An auditor asks for the table as it was at version 3.",
+      "options": [
+        "Yes: its files are marked removed in the log but are still on disk",
+        "No: compaction deleted the old files",
+        "No: only the latest version is kept",
+        "Only from a backup of the folder"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Removing a file from a version is a log entry; only vacuum deletes files from disk.",
+      "misconceptions": [
+        "",
+        "Compaction marks files removed in a new commit; it deletes nothing",
+        "The log replays any version; versions are not limited to the last few",
+        "Time travel needs no backup while the files exist"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 21
+    },
+    {
+      "id": "check-recovery-q1",
+      "type": "single",
+      "prompt": "The stock pipeline failed half-way last night and succeeded on a re-run this morning.",
+      "options": [
+        "The second run's status is SUCCESS",
+        "The row count equals yesterday's",
+        "The table's fingerprint equals a clean run's on the same inputs",
+        "The table's last commit is after the failure"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Only a comparison of content with a known-good result shows the table is what a clean run would produce.",
+      "misconceptions": [
+        "Success means no step raised an error, not that the table is right",
+        "Counts match when rows are wrong in value; a sum and a hash are needed too",
+        "",
+        "Time says when it ran, not what it wrote"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 32
+    },
+    {
+      "id": "check-erasure-q1",
+      "type": "single",
+      "prompt": "A visitor asked for destruction. The team deleted their rows from the visits table (a Delta table) and from the visit-count mart. Nothing else was done.",
+      "options": [
+        "Yes: the latest versions hold no rows of theirs",
+        "No: time travel still returns them until the old files are vacuumed",
+        "No: every visit they made must also be removed from the counts",
+        "Yes, once an erasure record is written"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Older versions still reference files that hold the rows; they are readable until vacuum removes those files.",
+      "misconceptions": [
+        "The latest version is clean, but older versions still return the rows",
+        "",
+        "Deleting the visits outright is not required; unlinking the person is",
+        "A record is required, but it is not what makes the data irretrievable"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000,
+      "slide": 40
+    },
+    {
+      "id": "q-platform-gps",
+      "type": "single",
+      "prompt": "The fleet team keeps the GPS trace of every delivery van as raw files, about 3 GB a week, kept untouched for a year so that a route model can be retrained. Nobody queries them with SQL yet. Which platform shape fits these files today?",
+      "options": [
+        "The transactional database, because the vans write to it all day long",
+        "The warehouse, loaded into a typed table so that analysts can query it later",
+        "A lake: the files kept as delivered in object storage, read when needed",
+        "A lakehouse table with snapshots, so that every weekly file becomes a new version"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO1"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "Raw files kept as delivered, with no SQL consumer yet, are what a lake holds; typing them into a warehouse or a table format is work no consumer needs yet.",
+      "misconceptions": [
+        "Treats a stream of device writes as transactional work, though nothing is updated or checked in a transaction",
+        "Loads data into a warehouse before anyone needs it as tables, paying for typing and storage up front",
+        "",
+        "Adds table versions where nobody needs snapshots or SQL over the files yet"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-platform-tickets",
+      "type": "single",
+      "prompt": "The service desk logs repair tickets. Two needs: (a) an agent opens a ticket, changes its status and assigns a technician while the customer is on the phone; (b) the operations lead compares average repair time by branch and month over three years. Where does each run?",
+      "options": [
+        "(a) on the transactional system; (b) on the warehouse, loaded from it",
+        "Both on the transactional system, since the tickets already live there",
+        "Both on the warehouse, refreshed every minute so that agents see their own changes",
+        "(a) on the warehouse; (b) on the lake, where the whole history is kept for audit"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO1"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "Single-row reads and writes with a person waiting need the transactional system; a three-year comparison by branch and month scans history and belongs on the analytical side, loaded from the source.",
+      "misconceptions": [
+        "",
+        "Runs heavy history scans on the system the agents use, slowing every call",
+        "Expects a warehouse to serve single-row updates while someone waits",
+        "Swaps the two: puts the interactive work on the analytical side"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-platform-lakehouse",
+      "type": "single",
+      "prompt": "Analysts want three things for the delivery-route tables: query them with SQL and with Python dataframes, read them as they were at last month's close, and keep the files in the company's own object storage. Which platform shape meets all three?",
+      "options": [
+        "A transactional database, with a nightly backup kept for every month end",
+        "A lakehouse: open table files with a log that several engines read",
+        "A lake of CSV files, one folder per month, read by whichever tool analysts prefer",
+        "A warehouse product whose storage format only its own engine can read"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO1"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "Several engines over the same files, plus reading past versions, is what an open table format's log provides, and the files stay in the company's storage.",
+      "misconceptions": [
+        "Treats backups as time travel, and sends analysts to the system that takes orders",
+        "",
+        "Expects plain files to give consistent past versions without a log",
+        "Overlooks that a closed storage format admits one engine only"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-single-node",
+      "type": "single",
+      "prompt": "The purchase-invoice history is 6 GB as Parquet and grows by 1 GB a year. The monthly close query takes 40 seconds with DuckDB on a finance laptop; the deadline is one hour. A colleague proposes moving it to a Spark cluster \"to be ready for growth\". What is the sound response?",
+      "options": [
+        "Move now: a cluster is always faster than one machine for analytical queries of this kind",
+        "Move now, because Parquet files need a distributed engine to be read in parallel",
+        "Keep it on one node and stop measuring, since the data will never outgrow it",
+        "Keep one node, log the run time monthly, and agree what time would justify a move"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO1"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "At 40 seconds against an hour the measured headroom is large; the move to a distributed engine should rest on a measured threshold, not on expected growth.",
+      "misconceptions": [
+        "Assumes a cluster wins at any size, ignoring start-up and shuffle costs on small data",
+        "Believes Parquet needs a cluster, though single-node engines read it in parallel",
+        "Treats today's measurement as permanent instead of watching the trend",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-dedup-partition",
+      "type": "single",
+      "prompt": "To keep the latest version of each supplier-invoice line, a colleague writes: SELECT * FROM invoice_lines_raw QUALIFY row_number() OVER (PARTITION BY invoice_no ORDER BY updated_at DESC) = 1. An invoice has one to twelve lines (line_no). What does the result get wrong?",
+      "options": [
+        "Nothing: QUALIFY keeps one row per invoice, and that row is the latest version",
+        "It keeps duplicates, because row_number gives rows with equal updated_at the same number",
+        "Nothing, as long as the extract files are loaded in delivery order",
+        "Multi-line invoices keep only their last-changed line, so totals are too low"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "The window is partitioned by the invoice, not by the invoice line, so row_number keeps one line per invoice; the partition must be the line's key, invoice_no and line_no.",
+      "misconceptions": [
+        "Confuses the invoice's key with the key of the invoice line",
+        "Confuses row_number, which numbers every row, with rank",
+        "Thinks load order decides, when the window's ORDER BY does",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-late-file",
+      "type": "single",
+      "prompt": "Each branch sends its delivery confirmations as a daily file. The nightly load keeps rows whose updated_at is above the largest updated_at loaded so far. On Tuesday one branch's Saturday file arrives late; its rows carry Saturday's updated_at values. What happens, and what fixes it?",
+      "options": [
+        "Skipped; log the files loaded and load any file not in the log",
+        "Loaded, because the watermark compares business dates, not files",
+        "Loaded twice; add DISTINCT to the nightly query to remove copies",
+        "Skipped; move the watermark back one day before every load"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "The late rows' change times are below the watermark, so a timestamp watermark skips them; a log of loaded files answers which files are new, whatever times their rows carry.",
+      "misconceptions": [
+        "",
+        "Thinks the watermark is on the business date, when it compares change times",
+        "Expects a timestamp watermark to re-read old rows rather than skip them",
+        "A fixed look-back catches files at most one day late, and re-reads rows every night"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-quarantine-date",
+      "type": "single",
+      "prompt": "The cleaned zone's rule says invoice_date must parse as an ISO date (YYYY-MM-DD). In today's supplier file, 2 of 2,000 rows read 2026-02-31. What should the load do?",
+      "options": [
+        "Stop the whole load and wait until the supplier re-sends a corrected file",
+        "Load the 1,998 good rows and put the 2 in quarantine with the reason",
+        "Load all 2,000 rows and set the 2 bad dates to NULL",
+        "Load all 2,000 rows and change the 2 dates to 2026-02-28"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "A row that breaks a type rule is set aside with its reason, not repaired or blanked; the good rows still flow, and the raw zone keeps the original file.",
+      "misconceptions": [
+        "Lets two bad rows hold back all the good ones",
+        "",
+        "Hides the problem: a NULL date drops out of monthly totals without a trace",
+        "Invents a value the source never sent"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-partition-prune",
+      "type": "single",
+      "prompt": "Delivery confirmations are stored as Parquet partitioned by delivery_month. A dashboard query filters on driver_code = 'DR-0417' AND delivery_date >= current_date - 30, and the engine reads every file. Which change makes it read the least data?",
+      "options": [
+        "Repartition by driver_code, one folder for each of the 400 drivers",
+        "Add LIMIT 1000, so that the engine stops reading early",
+        "Also filter on delivery_month, so that the engine skips whole months",
+        "Give the engine more memory so that the same full scan finishes faster"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "Pruning needs a predicate on the partition column; a filter on delivery_date alone does not tell the engine which month folders it may skip.",
+      "misconceptions": [
+        "Makes many small partitions, and each driver's folder still holds every month",
+        "A limit applies after the filter, so the engine still scans for matching rows",
+        "",
+        "Treats a reading problem as a memory problem"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-load-log-name",
+      "type": "single",
+      "prompt": "The nightly invoice load inserts every row of each new file, and a load log records each file's name. The supplier re-sends invoices_0503.csv under the same name with two rows corrected. What does the load do, and what is the sound change?",
+      "options": [
+        "Loads the file again in full, and the load log stops the totals from doubling",
+        "Loads it again in full; a DISTINCT in the reporting view will remove the doubled rows",
+        "Inserts only the two corrected rows, because the log compares row contents",
+        "Skips the file as loaded; key the log by content hash and merge rows on their key"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "A log keyed by name says the file was loaded, so the corrections never arrive; a content hash sees a new file, and a merge on the line key replaces the old versions instead of adding rows.",
+      "misconceptions": [
+        "Thinks a name-keyed log lets a file with the same name through",
+        "Believes DISTINCT removes versions whose values differ",
+        "Credits the log with a row-level comparison it does not make",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-drift-rename",
+      "type": "single",
+      "prompt": "This week's invoice file has no discount_pct column; a new column, discount_rate, holds the same figure as a fraction (0.05 for 5%). The load inserts by column name and adds unknown columns to the table. What happens, and what should be done?",
+      "options": [
+        "New rows lose their discount; map discount_rate × 100 to discount_pct and log it",
+        "Nothing goes wrong: inserting by name matches columns whatever they are called",
+        "The load fails on the missing column, which is the safe result and needs no change",
+        "Keep both columns and let the report use whichever one is not NULL"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "Inserting by name fills discount_pct with NULL and adds an unused column, so revenue is overstated without an error; the rename must be mapped in staging and recorded as drift.",
+      "misconceptions": [
+        "",
+        "Thinks matching by name also matches renamed columns",
+        "Expects a by-name insert to stop on a missing column",
+        "Mixes a percentage and a fraction in one figure"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-feed-delete",
+      "type": "single",
+      "prompt": "The change feed sends a delete event for driver DR-0044, who left on 2026-04-30. The driver dimension keeps type 2 history, and past deliveries refer to the driver's rows. What should the merge do?",
+      "options": [
+        "Delete every row of DR-0044, so that the dimension matches the source system",
+        "Ignore the event, since a type 2 dimension never changes its old rows",
+        "Close the current row at 2026-04-30 and add no new version of the driver",
+        "Insert a new current row with every attribute NULL to mark the departure"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "Closing the current version records the end of the record without losing the rows that past deliveries join to.",
+      "misconceptions": [
+        "Breaks the past deliveries that point to the driver's history",
+        "Leaves a departed driver current for ever",
+        "",
+        "Adds a false version that reports would count as a driver"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-api-429",
+      "type": "single",
+      "prompt": "An API returns the item price list in pages of 100 with a next cursor. Page 7 answers 429 Too Many Requests with a Retry-After of 20 seconds. Pages 1 to 6 are already in staging. What should the load do?",
+      "options": [
+        "Start again from page 1, so that staging is complete in one pass",
+        "Wait as the response asks, retry page 7 with the same cursor, then go on",
+        "Skip page 7 and carry on with page 8, so that the load still finishes on time",
+        "Treat the 429 as the end of the list and record the load as complete"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "A 429 is a request to slow down, not an error in the data: waiting and retrying the same cursor completes the list without re-reading or losing pages.",
+      "misconceptions": [
+        "Re-reads six pages, which doubles them unless the load merges, and meets the limit again",
+        "",
+        "Silently loses a hundred items",
+        "Confuses a rate limit with the end of the data"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-grain-snapshot",
+      "type": "single",
+      "prompt": "A fact holds one row per item per day, with units_on_hand at the end of that day. The finance lead asks for \"units on hand for March\". Which aggregation answers correctly?",
+      "options": [
+        "Sum units_on_hand over every day of March for each item",
+        "Average the daily rows across all items and all days of March",
+        "Count the rows of March, one for each item and day",
+        "Take each item's units_on_hand on 31 March, then sum across items"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "Stock on hand is a snapshot measure: it adds across items but not across days, so the month's figure is the closing day's.",
+      "misconceptions": [
+        "Sums a snapshot across time, counting the same units 31 times",
+        "Mixes items and days into one average with no business meaning",
+        "Counts rows, not units",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-tests-grain",
+      "type": "single",
+      "prompt": "The dbt model fct_delivery_stop declares one row per stop_id. Which set of tests protects that grain and the measure finance depends on?",
+      "options": [
+        "unique and not_null on stop_id, and total distance reconciled to staging",
+        "not_null on every column, so that no stop can have a missing value",
+        "accepted_values on status only, since the grain is already in the model's name",
+        "A row-count test that fails when today's count is below yesterday's"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "The grain is a key that must be unique and present; a reconciliation of the measure catches rows lost or doubled by a join.",
+      "misconceptions": [
+        "",
+        "Not null says nothing about duplicated rows",
+        "Trusts a name instead of a test",
+        "A growing count can still hide doubled rows"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-dev-prod",
+      "type": "single",
+      "prompt": "You change how fct_delivery_stop joins the route table. The project has a dev target (schema dev) and a prod target (schema prod), and finance reads prod every morning. How do you try the change?",
+      "options": [
+        "Build it in prod straight away, since a failing test stops a bad model being written",
+        "Build and test in dev, compare with prod, then build prod from the merged change",
+        "Copy prod's tables into dev by hand, edit them there, then copy them back",
+        "Build in dev only; prod picks up the change the next time anyone queries it"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "Development builds into its own schema, so a wrong change is found there; production is built only from reviewed, merged code.",
+      "misconceptions": [
+        "In a build the model is written before its tests run; the tests stop what comes after it",
+        "",
+        "Edits tables instead of code, so nothing can be rebuilt",
+        "Thinks prod reads from the dev schema"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-agent-fuel",
+      "type": "single",
+      "prompt": "An agent rewrote the delivery fact. It reports \"all tests pass, row count unchanged\", and you confirm both. Reading the diff, you see the join to fuel prices now uses the current price instead of the price valid on the delivery date. Which check shows the effect?",
+      "options": [
+        "Run the same tests again with a full refresh, to rule out a cached result",
+        "Ask the agent to confirm that its change keeps the old behaviour",
+        "Reconcile a closed month's fuel cost with the figure finance signed off",
+        "Check that no column of the fact is NULL after the change"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "The tests check the grain, not which price applies, so only a reconciliation against a known figure shows the cost moving.",
+      "misconceptions": [
+        "Re-running passing tests cannot find what they never test",
+        "Takes the author's word as the review",
+        "",
+        "A current price is never NULL, so the check passes"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-classify-tickets",
+      "type": "single",
+      "prompt": "The repair-ticket extract has ticket_id, branch_code, opened_at, customer_phone, fault_text (free text typed by the agent) and repair_minutes. The report counts tickets and averages repair minutes by branch and month. Which fields does the served table keep?",
+      "options": [
+        "All six, with customer_phone masked down to its last four digits",
+        "All except customer_phone, since the free text is only a description",
+        "Those four and fault_text, so that analysts can drill down later",
+        "ticket_id, branch_code, opened_at and repair_minutes only"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "Keep the minimum the report needs: the phone is personal data and the free text can contain it, so neither is served.",
+      "misconceptions": [
+        "Keeps contact data the report does not need, only shortened",
+        "Overlooks that free text can hold names and numbers",
+        "Keeps free text for a use nobody asked for",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-contract-rename",
+      "type": "single",
+      "prompt": "The repair-time contract, version 1.0.0, promises repair_minutes INTEGER and opened_month DATE. A change renames opened_month to month_opened and adds technician_grade. How should the version and the build respond?",
+      "options": [
+        "Breaking: version 2.0.0, and the build fails until consumers agree",
+        "Compatible: version 1.1.0, because the change adds a column",
+        "No version change, because both columns still hold exactly the same data",
+        "A patch, version 1.0.1, because a rename only changes the label"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "A renamed column breaks every consumer that reads the old name, whatever was added beside it, so the major version changes and the enforced contract stops the build.",
+      "misconceptions": [
+        "",
+        "Looks at the addition and misses the removal",
+        "Thinks consumers read values, not names",
+        "Treats a column name as cosmetic"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-pseudonym",
+      "type": "single",
+      "prompt": "The served layer must let analysts count repeat deliveries per driver without showing the driver code. Driver codes are short and follow a known pattern (DR- and four digits). Which replacement for driver_code meets this?",
+      "options": [
+        "The sha256 of the code, since a hash cannot be reversed",
+        "A random value drawn again on every run of the pipeline",
+        "An HMAC of the code with a key kept outside the repository",
+        "The code with its digits reversed, so that it no longer matches the source"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "With only ten thousand possible codes, an unkeyed hash can be reversed by hashing them all; a keyed HMAC stays stable for counting and cannot be reversed without the key.",
+      "misconceptions": [
+        "Ten thousand candidates can be hashed and matched in under a second",
+        "Breaks counting across runs and every join on the driver",
+        "",
+        "Anyone who sees the rule can undo it"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-erasure-record",
+      "type": "single",
+      "prompt": "A customer's erasure request has been carried out in the warehouse, its history and the table snapshots. The data protection officer asks for an erasure record. Which record is appropriate?",
+      "options": [
+        "The customer's code, name and phone, with the date and the person who erased them",
+        "Request reference, tables and versions touched, rows removed per table, date, approving role",
+        "No record, since keeping any record would defeat the erasure",
+        "An encrypted copy of the deleted rows, in case the request is withdrawn"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "The record must prove what was done without holding what was erased: a reference and counts are enough, and no personal data goes in.",
+      "misconceptions": [
+        "Keeps the very data the request asked to destroy",
+        "",
+        "Leaves no evidence that the request was carried out",
+        "Keeps the personal data, only encrypted"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-retry-what",
+      "type": "single",
+      "prompt": "Four failures happened last month in the nightly pipeline. Which one should an automatic retry with a delay handle, rather than a person?",
+      "options": [
+        "The source API timed out for a minute during its nightly maintenance",
+        "The contract test failed because a column changed type",
+        "A file was skipped by the hash check because it had been loaded already",
+        "The quarantine table received 40 rows with invalid dates"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "A transient fault clears by itself, so a delayed retry succeeds; the others fail the same way on every retry or are not failures at all.",
+      "misconceptions": [
+        "",
+        "A breaking change fails identically on every retry",
+        "Not a failure: skipping it is the correct behaviour",
+        "Bad rows need the source to fix them; a retry reads the same rows"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-schema-version",
+      "type": "single",
+      "prompt": "The route-cost Delta table gained a column, fuel_type, at version 9. An analyst reads the table as of version 4. What does she get?",
+      "options": [
+        "Version 4's rows, with fuel_type filled in from the current data",
+        "An error, because the table's schema has changed since version 4",
+        "The latest rows, because time travel works only on unchanged schemas",
+        "The rows and the columns of version 4, so without fuel_type at all"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "Each version has its own schema in the log, so reading version 4 returns the rows and the columns as they were then.",
+      "misconceptions": [
+        "Expects time travel to merge past rows with present columns",
+        "Thinks schema evolution breaks reads of earlier versions",
+        "Believes an added column ends time travel",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-second-engine-count",
+      "type": "single",
+      "prompt": "The pipeline writes the mart as a Delta table. A second engine reads the folder with read_parquet('mart/**/*.parquet') and counts more rows than the warehouse. Why?",
+      "options": [
+        "The second engine rounds decimals differently, so some rows are split in two",
+        "The second engine also counts the JSON files of _delta_log as rows",
+        "The folder still holds files that later commits removed from the table",
+        "The second engine reads only the latest partition of the table"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "A Delta table is the set of files its log says are live; reading every Parquet file in the folder also reads files that were replaced or deleted but not yet vacuumed.",
+      "misconceptions": [
+        "Rounding changes values, not row counts",
+        "read_parquet reads only Parquet files; the log is never counted as data",
+        "",
+        "That would give fewer rows, not more"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    },
+    {
+      "id": "q-rerun-safe",
+      "type": "single",
+      "prompt": "The pipeline failed after publishing January and before February. Re-running it publishes all three months again. What makes this re-run safe?",
+      "options": [
+        "The orchestrator remembers January and skips it automatically",
+        "Each month's publish replaces that month's rows, so two runs give one table",
+        "The warehouse rolls back the failed run when the process exits",
+        "Nothing: a re-run always doubles January, so it must be deleted by hand first"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 90,
+      "displayMode": "full",
+      "explanation": "A publish that replaces its partition is idempotent: the second run leaves the same table as one run would.",
+      "misconceptions": [
+        "Relies on the scheduler instead of on the write itself",
+        "",
+        "Only an open transaction is rolled back; January was committed",
+        "Assumes every write appends"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796746849000,
+      "updatedAt": 1796746849000
+    }
+  ]
+}

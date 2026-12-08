@@ -1,0 +1,8 @@
+duckdb>=2.0
+polars>=2.2
+pyarrow>=26
+deltalake>=1.7
+dbt-core>=1.12
+dbt-duckdb>=1.11
+dagster>=1.13
+pyyaml>=6

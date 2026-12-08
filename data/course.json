@@ -1,0 +1,1056 @@
+{
+  "v": 1,
+  "engine": "1.0.0",
+  "build": {
+    "at": "2026-12-08T16:20:49Z",
+    "version": "2027.1.0",
+    "commit": "b2439be"
+  },
+  "lang": "en",
+  "dir": "ltr",
+  "langs": [
+    "en"
+  ],
+  "alt": {},
+  "course": {
+    "id": "dev-dat-201",
+    "code": "DEV-DAT-201",
+    "version": "2027.1.0",
+    "title": "Modern Data Engineering",
+    "tagline": "Build a batch pipeline that can safely run twice: analytical SQL, incremental loads with history, a tested star schema under a contract, orchestrated into an open table format",
+    "description": "Participants build one batch pipeline end to end for a fictional trading company whose margin report nobody trusts. They query raw extracts with analytical SQL, load an API and a database change feed incrementally, and model a star schema with a slowly changing supplier dimension. Tested transformations and an agreed data contract run under an orchestrator, and the result lands in an open table format that a second engine reads. All data is synthetic and deterministic. Log-based capture and streaming continue in DEV-DAT-203; contract versioning and observability in DEV-DAT-204.",
+    "track": "ai-engineering",
+    "track_name": "AI Engineering Track",
+    "level": 200,
+    "badge": null,
+    "audience": "Practitioners. Software, data and analytics engineers, BI developers and data modellers who move data from source systems to the people, models and agents that use it.",
+    "prerequisites": [
+      "FND-DAT-101 SQL and Relational Data",
+      "FND-PRG-102 Command Line, Git and Reproducible Environments",
+      "Writes Python scripts that read and write files"
+    ],
+    "url": "https://sdaiaacademy.github.io/dev-dat-201/",
+    "repo": "SDAIAAcademy/dev-dat-201",
+    "home": "../index.html",
+    "format": "intensive",
+    "format_note": "Intensive: 4 teaching days and a capstone day, with guided pre-work and a tracked follow-up task",
+    "shape": "4 teaching days + capstone day",
+    "hours": {
+      "instruction": 7,
+      "lab": 9,
+      "guided_self_study": 10,
+      "assessment": 2,
+      "capstone": 8,
+      "total": 36
+    },
+    "unit": "day",
+    "outcomes": [
+      {
+        "id": "LO1",
+        "text": "Distinguish transactional, warehouse, lake and lakehouse platforms and the workloads each serves, given five described workloads",
+        "level": "Awareness",
+        "evidence": "a placement table matching the reference on four of five"
+      },
+      {
+        "id": "LO2",
+        "text": "Analyse raw extracts with window functions, deduplication and incremental predicates in analytical SQL, given extracts with duplicates and late records",
+        "level": "Applied",
+        "evidence": "a notebook reproducing ten reference figures"
+      },
+      {
+        "id": "LO3",
+        "text": "Implement idempotent incremental loads from an API and a change feed, applying merges with type 2 history, given a paginated API and a repeated run of the same load",
+        "level": "Applied",
+        "evidence": "run logs with identical counts and history after the repeat"
+      },
+      {
+        "id": "LO4",
+        "text": "Implement a dimensional model as version-controlled transformations with tests and documentation, given staging tables and the margin requirement",
+        "level": "Applied",
+        "evidence": "passing tests and generated documentation showing lineage"
+      },
+      {
+        "id": "LO5",
+        "text": "Draft a data contract in an open standard and enforce it in the build, given a consumer's requirements and a seeded breaking change",
+        "level": "Applied",
+        "evidence": "a contract file and a build that fails on the change"
+      },
+      {
+        "id": "LO6",
+        "text": "Build an orchestrated pipeline into an open table format that recovers from failure by re-running, given an injected mid-run failure",
+        "level": "Performance",
+        "evidence": "run history with the failure, a clean retry and a second engine reading the snapshot"
+      }
+    ],
+    "case_study": {
+      "name": "The trading company (fictional)",
+      "summary": "A wholesale distributor of commercial kitchen and catering supplies in one unnamed region, whose monthly margin report nobody trusts. Its sources are weekly sales extracts, a supplier API, a change feed of supplier costs and a customer file, all synthetic and generated with a fixed seed; every code is invented and no person is named."
+    },
+    "days": [
+      {
+        "id": "day1",
+        "kind": "day",
+        "n": 1,
+        "number": 1,
+        "label": "Day 1",
+        "title": "Platform shapes and analytical SQL",
+        "subtitle": "Where the margin report's numbers come from, read in place with SQL",
+        "shape": "4 sessions · 4 labs",
+        "deck": "../slides/day1.html",
+        "md": "../slides/day1.md",
+        "url": "https://sdaiaacademy.github.io/dev-dat-201/slides/day1.html",
+        "sessions": [
+          {
+            "n": 1,
+            "label": "Session 1",
+            "title": "Transactional and analytical systems, and ELT",
+            "summary": "Why the sales system cannot answer the margin question, which platform shape can, and why the data is loaded before it is transformed",
+            "outcomes": [
+              "Distinguish transactional, warehouse, lake and lakehouse platforms by the workload each serves",
+              "Explain extract, load, transform and where each step runs",
+              "Query raw CSV extracts in place with a single-node engine"
+            ],
+            "lo": [
+              "LO1",
+              "LO2"
+            ],
+            "minutes": 60,
+            "lab": {
+              "id": "1.1",
+              "title": "Place the workloads, then read the extracts in place",
+              "summary": "Addition to the entry's lab lines, AI-tutor: place eight of the trading company's workloads on four platform shapes, then count and inspect the raw weekly extracts with DuckDB without loading them.",
+              "minutes": 30,
+              "href": "../labs/D1_1.ipynb",
+              "steps": [
+                {
+                  "text": "Read the case brief and the eight workloads",
+                  "minutes": 4
+                },
+                {
+                  "text": "Place each workload and write a one-line reason",
+                  "minutes": 10
+                },
+                {
+                  "text": "Query the extracts in place: rows and columns per file",
+                  "minutes": 10
+                },
+                {
+                  "text": "Note two things in the raw data that would mislead a report",
+                  "minutes": 6
+                }
+              ],
+              "stretch": "Find the extract whose header differs from the others and say what changed."
+            }
+          },
+          {
+            "n": 2,
+            "label": "Session 2",
+            "title": "Raw, cleaned and served zones",
+            "summary": "Three zones with three owners: the untouched extracts, a typed and checked copy, and the tables people read",
+            "outcomes": [
+              "Separate raw, cleaned and served data by who may change and who may read each",
+              "Type raw text columns and send rows that fail into quarantine with a reason",
+              "Trace a served figure back to the raw rows it came from"
+            ],
+            "lo": [
+              "LO2"
+            ],
+            "minutes": 55,
+            "lab": {
+              "id": "1.2",
+              "title": "Build the three zones and quarantine bad rows",
+              "summary": "Addition to the entry's lab lines, AI-tutor: keep the extracts untouched as the raw zone, build a typed cleaned zone that sends rows that fail to quarantine with a reason, and serve one daily revenue table from it.",
+              "minutes": 30,
+              "href": "../labs/D1_2.ipynb",
+              "steps": [
+                {
+                  "text": "Create the raw zone as a view over the files",
+                  "minutes": 5
+                },
+                {
+                  "text": "Type every column and count what fails",
+                  "minutes": 8
+                },
+                {
+                  "text": "Route failing rows to quarantine with a reason",
+                  "minutes": 7
+                },
+                {
+                  "text": "Serve daily revenue and trace one day back to its rows",
+                  "minutes": 10
+                }
+              ],
+              "stretch": "Add a rule that quarantines a line with a discount above 50 percent and count what it catches."
+            }
+          },
+          {
+            "n": 3,
+            "label": "Session 3",
+            "title": "Window functions and incremental predicates",
+            "summary": "Latest versions, running and rolling figures, and the predicate that finds late records",
+            "outcomes": [
+              "Keep the latest version of each record with ROW_NUMBER over a partition",
+              "Compute running and rolling figures with window frames",
+              "Select new and changed rows by update time, not by business date"
+            ],
+            "lo": [
+              "LO2"
+            ],
+            "minutes": 70,
+            "lab": {
+              "id": "1.3",
+              "title": "Query raw extracts with window functions (AI-off)",
+              "summary": "Entry lab, graded, AI-off: remove re-sent copies, keep each line's latest status, find late records and reproduce ten reference figures for the finance lead.",
+              "minutes": 45,
+              "href": "../labs/D1_3.ipynb",
+              "steps": [
+                {
+                  "text": "Count raw lines and re-sent copies",
+                  "minutes": 6
+                },
+                {
+                  "text": "Keep the latest version of each line with ROW_NUMBER",
+                  "minutes": 9
+                },
+                {
+                  "text": "Find late records and changed statuses",
+                  "minutes": 8
+                },
+                {
+                  "text": "Net revenue per month on the latest versions",
+                  "minutes": 8
+                },
+                {
+                  "text": "Rolling seven-day revenue and each customer's first order month",
+                  "minutes": 10
+                },
+                {
+                  "text": "Compare your three months with the legacy report",
+                  "minutes": 4
+                }
+              ],
+              "stretch": "Write the predicate the weekly load should use, and show that it picks up every late record a predicate on order date misses."
+            }
+          },
+          {
+            "n": 4,
+            "label": "Session 4",
+            "title": "Columnar files and partitioning",
+            "summary": "Why analytical queries read less from columnar files, and how a partition lets them skip whole files",
+            "outcomes": [
+              "Explain why columnar files read less than row files for analytical queries",
+              "Partition a table by the column most queries filter on",
+              "Measure files read and query time, and label timings as machine-dependent"
+            ],
+            "lo": [
+              "LO1",
+              "LO2"
+            ],
+            "minutes": 55,
+            "lab": {
+              "id": "1.4",
+              "title": "Partitioned Parquet: measure what a query reads",
+              "summary": "Addition to the entry's lab lines: write the cleaned lines to Parquet partitioned by month, then measure the files a query touches and its time against the CSV extracts.",
+              "minutes": 30,
+              "href": "../labs/D1_4.ipynb",
+              "steps": [
+                {
+                  "text": "Write the cleaned zone to Parquet, partitioned by month",
+                  "minutes": 6
+                },
+                {
+                  "text": "Compare the size of the CSV and Parquet files",
+                  "minutes": 5
+                },
+                {
+                  "text": "Count the files a one-month query reads, with and without the partition",
+                  "minutes": 8
+                },
+                {
+                  "text": "Time the same query on CSV and Parquet three times each",
+                  "minutes": 8
+                },
+                {
+                  "text": "Record the results with your machine noted",
+                  "minutes": 3
+                }
+              ],
+              "stretch": "Partition by branch instead and say which layout finance's monthly query prefers, with your numbers."
+            }
+          }
+        ]
+      },
+      {
+        "id": "day2",
+        "kind": "day",
+        "n": 2,
+        "number": 2,
+        "label": "Day 2",
+        "title": "Ingestion and change",
+        "subtitle": "Loads that can run twice and keep history",
+        "shape": "4 sessions · 4 labs",
+        "deck": "../slides/day2.html",
+        "md": "../slides/day2.md",
+        "url": "https://sdaiaacademy.github.io/dev-dat-201/slides/day2.html",
+        "sessions": [
+          {
+            "n": 1,
+            "label": "Session 1",
+            "title": "Schema drift and idempotent loads",
+            "summary": "A load that can run again without doubling anything, and a schema that may grow without warning",
+            "outcomes": [
+              "Design a file load whose re-run adds nothing",
+              "Record load state: what was loaded, when, and with which content hash",
+              "Absorb an added column by name without breaking earlier loads"
+            ],
+            "lo": [
+              "LO3"
+            ],
+            "minutes": 60,
+            "lab": {
+              "id": "2.1",
+              "title": "A file load that a re-run cannot double",
+              "summary": "Addition to the entry's lab lines: a load log keyed by content hash, a re-run that adds nothing, and a new column absorbed by name.",
+              "minutes": 30,
+              "href": "../labs/D2_1.ipynb",
+              "steps": [
+                {
+                  "text": "Load one extract and log it",
+                  "minutes": 6
+                },
+                {
+                  "text": "Skip files whose hash is already logged",
+                  "minutes": 8
+                },
+                {
+                  "text": "Re-run the whole load and compare counts",
+                  "minutes": 6
+                },
+                {
+                  "text": "Absorb the new column by name, not by position",
+                  "minutes": 7
+                },
+                {
+                  "text": "Explain why the re-sent copy passes the hash check, and what removes its lines",
+                  "minutes": 3
+                }
+              ],
+              "stretch": "Load each file and its log row in one transaction, and show that a failure in the middle leaves neither."
+            }
+          },
+          {
+            "n": 2,
+            "label": "Session 2",
+            "title": "Change data capture, merge and slowly changing dimensions",
+            "summary": "Watermarks, cursors and change feeds applied at most once, with type 2 history",
+            "outcomes": [
+              "Page through an API with a cursor and a stored watermark",
+              "Apply a change feed in log order, at most once, deletes included",
+              "Keep type 2 history with validity ranges and a current flag"
+            ],
+            "lo": [
+              "LO3"
+            ],
+            "minutes": 70,
+            "lab": {
+              "id": "2.2",
+              "title": "Incremental API and change-feed loads with history",
+              "summary": "Entry lab, graded: the supplier API loaded with a cursor and a watermark, the cost change feed applied as type 2 history, then every load repeated with nothing changed.",
+              "minutes": 45,
+              "href": "../labs/D2_2.ipynb",
+              "steps": [
+                {
+                  "text": "Page through the API and store the watermark",
+                  "minutes": 9
+                },
+                {
+                  "text": "Merge suppliers as type 2 history",
+                  "minutes": 9
+                },
+                {
+                  "text": "Apply the cost feed in log order, once",
+                  "minutes": 10
+                },
+                {
+                  "text": "Repeat every load and compare counts and history",
+                  "minutes": 8
+                },
+                {
+                  "text": "Write the run log",
+                  "minutes": 5
+                },
+                {
+                  "text": "Find what the monthly API loads could not see",
+                  "minutes": 4
+                }
+              ],
+              "stretch": "Handle the rate limit the API returns on one request with a wait and a retry, and log it."
+            }
+          },
+          {
+            "n": 3,
+            "label": "Session 3",
+            "title": "Single node first, distributed when measured",
+            "summary": "One machine handles more than most teams expect; measure before adding a cluster",
+            "outcomes": [
+              "Estimate whether a workload fits one machine from its size and growth",
+              "Measure run time of one query on two single-node engines at growing sizes",
+              "State the evidence that would justify a distributed engine"
+            ],
+            "lo": [
+              "LO1"
+            ],
+            "minutes": 55,
+            "lab": {
+              "id": "2.3",
+              "title": "Measure two engines at three sizes",
+              "summary": "Addition to the entry's lab lines: run the margin aggregation on DuckDB and Polars at one, four and sixteen times the quarter's lines, record the times with the machine noted, and write when a distributed engine would pay off.",
+              "minutes": 30,
+              "href": "../labs/D2_3.ipynb",
+              "steps": [
+                {
+                  "text": "Build the scaled inputs",
+                  "minutes": 5
+                },
+                {
+                  "text": "Time the aggregation on DuckDB at each size",
+                  "minutes": 8
+                },
+                {
+                  "text": "Time it on Polars at each size",
+                  "minutes": 7
+                },
+                {
+                  "text": "Tabulate time against rows",
+                  "minutes": 5
+                },
+                {
+                  "text": "Write the threshold you would watch, with your machine noted",
+                  "minutes": 5
+                }
+              ],
+              "stretch": "Repeat the largest size with a low memory limit for DuckDB and see whether it spills to disk or fails."
+            }
+          },
+          {
+            "n": 4,
+            "label": "Session 4",
+            "title": "Classifying fields and dropping what is not needed",
+            "summary": "Every source field gets a classification and a reason to stay, or it does not reach the served layer",
+            "outcomes": [
+              "Classify every source field and record why",
+              "Drop or pseudonymise personal fields the margin report does not need",
+              "Test that no contact field reaches the served layer"
+            ],
+            "lo": [
+              "LO5"
+            ],
+            "minutes": 55,
+            "lab": {
+              "id": "2.4",
+              "title": "Classify every field, keep only what the report needs",
+              "summary": "Addition to the entry's lab lines: a classification register, a keyed pseudonym for the customer code, no contact field served, and a test that proves it.",
+              "minutes": 30,
+              "href": "../labs/D2_4.ipynb",
+              "steps": [
+                {
+                  "text": "List every source field with the system it comes from",
+                  "minutes": 5
+                },
+                {
+                  "text": "Classify each field and mark whether the margin report needs it",
+                  "minutes": 8
+                },
+                {
+                  "text": "Pseudonymise the customer code with a keyed hash",
+                  "minutes": 6
+                },
+                {
+                  "text": "Build the served customer table without contact fields",
+                  "minutes": 6
+                },
+                {
+                  "text": "Test the served layer for contact data",
+                  "minutes": 5
+                }
+              ],
+              "stretch": "Show why an unkeyed hash of the customer code protects nothing: reverse it for all 400 codes."
+            }
+          }
+        ]
+      },
+      {
+        "id": "day3",
+        "kind": "day",
+        "n": 3,
+        "number": 3,
+        "label": "Day 3",
+        "title": "Modelling, transformation and contracts",
+        "subtitle": "A star schema as tested code, held to a contract",
+        "shape": "4 sessions · 4 labs",
+        "deck": "../slides/day3.html",
+        "md": "../slides/day3.md",
+        "url": "https://sdaiaacademy.github.io/dev-dat-201/slides/day3.html",
+        "sessions": [
+          {
+            "n": 1,
+            "label": "Session 1",
+            "title": "Grain, facts and dimensions",
+            "summary": "One sentence of grain decides every join; a reconciliation catches the join that breaks it",
+            "outcomes": [
+              "Declare the grain of a fact table in one sentence",
+              "Join each fact row to the dimension version valid on its date",
+              "Detect a fan-out join by reconciling counts and sums"
+            ],
+            "lo": [
+              "LO4"
+            ],
+            "minutes": 55,
+            "lab": {
+              "id": "3.1",
+              "title": "Declare the grain and catch a fan-out",
+              "summary": "Addition to the entry's lab lines: the margin fact's grain, a naive cost join caught by a reconciliation, and the fix: the primary supplier's cost valid on the order date.",
+              "minutes": 25,
+              "href": "../labs/D3_1.ipynb",
+              "steps": [
+                {
+                  "text": "Write the grain and the columns that identify a row",
+                  "minutes": 4
+                },
+                {
+                  "text": "Join lines to every supplier cost and reconcile counts",
+                  "minutes": 6
+                },
+                {
+                  "text": "Fix the join with the primary supplier and the order date",
+                  "minutes": 9
+                },
+                {
+                  "text": "Compare the margin from today's price list with the dated cost",
+                  "minutes": 6
+                }
+              ],
+              "stretch": "Find the item that gained a second supplier in March and show what the naive join does to that month."
+            }
+          },
+          {
+            "n": 2,
+            "label": "Session 2",
+            "title": "Tests, environments and state-aware builds",
+            "summary": "Models as version-controlled SQL, tests that stop a build, two targets, and rebuilding only what changed",
+            "outcomes": [
+              "Build models as version-controlled SQL with tests and documentation",
+              "Run one project against a development and a production target",
+              "Rebuild only what changed with a state-aware selection"
+            ],
+            "lo": [
+              "LO4"
+            ],
+            "minutes": 70,
+            "lab": {
+              "id": "3.2",
+              "title": "Star schema as tested transformations",
+              "summary": "Entry lab, graded: the fact and the monthly mart as dbt models over the supplied staging and dimensions, with tests, built in development and production, and their lineage.",
+              "minutes": 45,
+              "href": "../labs/D3_2.ipynb",
+              "steps": [
+                {
+                  "text": "Read the staging models and the dimensions",
+                  "minutes": 5
+                },
+                {
+                  "text": "Write fct_order_line at the declared grain",
+                  "minutes": 12
+                },
+                {
+                  "text": "Write mart_margin_monthly for the finance lead",
+                  "minutes": 6
+                },
+                {
+                  "text": "Add column tests and a reconciliation test",
+                  "minutes": 9
+                },
+                {
+                  "text": "Build in development, then production, then only what changed",
+                  "minutes": 8
+                },
+                {
+                  "text": "Generate documentation and list the fact's lineage",
+                  "minutes": 5
+                }
+              ],
+              "stretch": "Warn when a month's margin moves by more than 5 percent between two builds, and say why a warning and not a failure."
+            }
+          },
+          {
+            "n": 3,
+            "label": "Session 3",
+            "title": "Open contract standards",
+            "summary": "A contract written in an open standard, with classification, compiled into checks the build cannot skip",
+            "outcomes": [
+              "Write a data contract in the Open Data Contract Standard",
+              "Record field classification in the contract",
+              "Compile the contract into checks that stop the build"
+            ],
+            "lo": [
+              "LO5"
+            ],
+            "minutes": 65,
+            "lab": {
+              "id": "3.3",
+              "title": "Write a contract and break it on purpose",
+              "summary": "Entry lab, graded: turn the finance lead's requirements into an ODCS contract for the monthly margin mart, compile it into tests that run in the build, then apply a seeded breaking change and watch the build fail.",
+              "minutes": 40,
+              "href": "../labs/D3_3.ipynb",
+              "steps": [
+                {
+                  "text": "Read the finance lead's requirements",
+                  "minutes": 4
+                },
+                {
+                  "text": "Write the contract: schema, types, keys and classification",
+                  "minutes": 12
+                },
+                {
+                  "text": "Add two quality rules",
+                  "minutes": 6
+                },
+                {
+                  "text": "Compile the contract to tests and build green",
+                  "minutes": 6
+                },
+                {
+                  "text": "Apply the seeded breaking change and read the failure",
+                  "minutes": 8
+                },
+                {
+                  "text": "Write what the producer must do instead",
+                  "minutes": 4
+                }
+              ],
+              "stretch": "Make a compatible change, an added column, and show that the contract still passes."
+            }
+          },
+          {
+            "n": 4,
+            "label": "Session 4",
+            "title": "Verifying agent-written transformations",
+            "summary": "Generated SQL is reviewed like any other: against the grain, the tests and a reconciliation",
+            "outcomes": [
+              "Review a generated model against the grain, the tests and a reconciliation",
+              "Find a defect that passes the tests and write the missing test",
+              "Decide to accept, fix or reject, and record why"
+            ],
+            "lo": [
+              "LO4"
+            ],
+            "minutes": 50,
+            "lab": {
+              "id": "3.4",
+              "title": "Review an agent-written model",
+              "summary": "Addition to the entry's lab lines, AI-tutor: a coding agent proposed a new version of the margin fact; build it against the tests and a reconciliation, find its three defects, write the test that would have caught the hidden one, and decide.",
+              "minutes": 25,
+              "href": "../labs/D3_4.ipynb",
+              "steps": [
+                {
+                  "text": "Read the agent's model and its claim",
+                  "minutes": 4
+                },
+                {
+                  "text": "Build it with the existing tests",
+                  "minutes": 5
+                },
+                {
+                  "text": "Reconcile it against the reference fact",
+                  "minutes": 6
+                },
+                {
+                  "text": "Write the missing test",
+                  "minutes": 6
+                },
+                {
+                  "text": "Write the review decision",
+                  "minutes": 4
+                }
+              ],
+              "stretch": "Ask an assistant to fix the model, then put its fix through the same review."
+            }
+          }
+        ]
+      },
+      {
+        "id": "day4",
+        "kind": "day",
+        "n": 4,
+        "number": 4,
+        "label": "Day 4",
+        "title": "Orchestration and table formats",
+        "subtitle": "A pipeline that recovers by running again, into tables a second engine reads",
+        "shape": "4 sessions · 4 labs",
+        "deck": "../slides/day4.html",
+        "md": "../slides/day4.md",
+        "url": "https://sdaiaacademy.github.io/dev-dat-201/slides/day4.html",
+        "sessions": [
+          {
+            "n": 1,
+            "label": "Session 1",
+            "title": "Retries, backfills and data-aware scheduling",
+            "summary": "Assets with dependencies, partitions you can backfill, and runs triggered by changed inputs",
+            "outcomes": [
+              "Express a pipeline as assets with dependencies",
+              "Backfill selected partitions after a late correction",
+              "Run work when its inputs change, not on a clock alone"
+            ],
+            "lo": [
+              "LO6"
+            ],
+            "minutes": 60,
+            "lab": {
+              "id": "4.1",
+              "title": "Monthly partitions and a one-month backfill",
+              "summary": "Addition to the entry's lab lines: define the monthly margin as a partitioned asset, materialise the quarter, apply a late correction to January and backfill only the months whose inputs changed.",
+              "minutes": 30,
+              "href": "../labs/D4_1.ipynb",
+              "steps": [
+                {
+                  "text": "Define the monthly partitioned asset",
+                  "minutes": 7
+                },
+                {
+                  "text": "Materialise three months and read their metadata",
+                  "minutes": 6
+                },
+                {
+                  "text": "Apply the late correction",
+                  "minutes": 4
+                },
+                {
+                  "text": "Find the months whose input fingerprint changed",
+                  "minutes": 7
+                },
+                {
+                  "text": "Backfill those months only",
+                  "minutes": 6
+                }
+              ],
+              "stretch": "Add a retry policy with a delay and show its events in the run's log."
+            }
+          },
+          {
+            "n": 2,
+            "label": "Session 2",
+            "title": "Snapshots, schema evolution, time travel and compaction",
+            "summary": "Files plus a transaction log make a table: versions, new columns, reads of the past and fewer small files",
+            "outcomes": [
+              "Explain how a table format turns files into versioned snapshots",
+              "Evolve a table's schema without rewriting old files",
+              "Query an earlier version and compact small files"
+            ],
+            "lo": [
+              "LO6"
+            ],
+            "minutes": 55,
+            "lab": {
+              "id": "4.2",
+              "title": "The mart as a Delta table",
+              "summary": "Addition to the entry's lab lines: write the order-line fact to Delta Lake, add March with a new column, read an earlier version, compact the small files and read the table's history.",
+              "minutes": 30,
+              "href": "../labs/D4_2.ipynb",
+              "steps": [
+                {
+                  "text": "Write January and February",
+                  "minutes": 5
+                },
+                {
+                  "text": "Add March with the new channel column",
+                  "minutes": 7
+                },
+                {
+                  "text": "Read version 0 and the latest version",
+                  "minutes": 6
+                },
+                {
+                  "text": "Compact and compare file counts",
+                  "minutes": 7
+                },
+                {
+                  "text": "Read the history and explain each commit",
+                  "minutes": 5
+                }
+              ],
+              "stretch": "Vacuum a copy with zero retention and show what time travel loses."
+            }
+          },
+          {
+            "n": 3,
+            "label": "Session 3",
+            "title": "Catalogues and multi-engine reads",
+            "summary": "One table, several engines: a catalogue names it, the log defines each snapshot, and a failed run is repaired by running again",
+            "outcomes": [
+              "Explain what a catalogue adds to a table format",
+              "Recover a failed run by re-running an idempotent pipeline",
+              "Read a snapshot from a second engine through the table's log"
+            ],
+            "lo": [
+              "LO6"
+            ],
+            "minutes": 70,
+            "lab": {
+              "id": "4.3",
+              "title": "Orchestrate, fail, retry and read from a second engine",
+              "summary": "Entry lab, graded: run the pipeline as assets, fail it mid-publish, recover by re-running, retry inside one run, and read the Delta snapshot from DuckDB through the log.",
+              "minutes": 45,
+              "href": "../labs/D4_3.ipynb",
+              "steps": [
+                {
+                  "text": "Run once and take the table's fingerprint",
+                  "minutes": 8
+                },
+                {
+                  "text": "Fail it while February is published; read the history",
+                  "minutes": 6
+                },
+                {
+                  "text": "Re-run and prove the table equals the clean run",
+                  "minutes": 8
+                },
+                {
+                  "text": "Absorb the same failure with a retry policy",
+                  "minutes": 5
+                },
+                {
+                  "text": "Replay the Delta log; read a snapshot with DuckDB",
+                  "minutes": 14
+                },
+                {
+                  "text": "Write the run log for the assessor",
+                  "minutes": 4
+                }
+              ],
+              "stretch": "Compact the table; the second engine still reads the same figures at both versions."
+            }
+          },
+          {
+            "n": 4,
+            "label": "Session 4",
+            "title": "Erasure through history and snapshots",
+            "summary": "A deleted customer must leave the served tables, the history rows and every snapshot kept for time travel",
+            "outcomes": [
+              "Find every place a customer's data survives: history rows, served tables and snapshots",
+              "Erase a customer so that time travel cannot bring them back",
+              "Record the erasure without recording the personal data"
+            ],
+            "lo": [
+              "LO5",
+              "LO6"
+            ],
+            "minutes": 55,
+            "lab": {
+              "id": "4.4",
+              "title": "Erase one customer everywhere",
+              "summary": "Addition to the entry's lab lines: a sole-trader customer asks for destruction of their data; remove them from history rows and served tables, vacuum the Delta table so no snapshot returns them, and write an erasure record that holds no personal data.",
+              "minutes": 30,
+              "href": "../labs/D4_4.ipynb",
+              "steps": [
+                {
+                  "text": "List every table and snapshot that holds the customer",
+                  "minutes": 6
+                },
+                {
+                  "text": "Delete from history rows and served tables",
+                  "minutes": 6
+                },
+                {
+                  "text": "Unlink them in the Delta table; time travel still finds them",
+                  "minutes": 5
+                },
+                {
+                  "text": "Vacuum and prove no version returns them",
+                  "minutes": 8
+                },
+                {
+                  "text": "Write the erasure record",
+                  "minutes": 5
+                }
+              ],
+              "stretch": "Say what happens to the raw extracts, and draft the rule the data protection officer should approve."
+            }
+          }
+        ]
+      },
+      {
+        "id": "capstone",
+        "kind": "capstone",
+        "n": 5,
+        "number": null,
+        "label": "Capstone",
+        "title": "Capstone: the margin mart, re-run and defended",
+        "subtitle": "Each defence: five minutes of talk, five of questions with a live repair",
+        "shape": "",
+        "deck": "../slides/capstone.html",
+        "md": "../slides/capstone.md",
+        "url": "https://sdaiaacademy.github.io/dev-dat-201/slides/capstone.html",
+        "sessions": []
+      }
+    ],
+    "capstone": {
+      "summary": "The margin mart from raw sources to an open table format, re-run by the assessor from a clean checkout and defended for ten minutes",
+      "submission": "Individual. A public GitHub repository link: the margin mart for the capstone quarter (labs/capstone), from raw sources to a Delta table, rebuilt from a clean checkout by one command, with tests and a contract in the build, the classification register, run history with a failure and a clean re-run, and a README that reports row counts, test results and run times. The assessor re-runs it from a clean checkout before the defence: five minutes of talk, then five of questions in which the assessor injects a failure and the participant repairs it live.",
+      "talk_minutes": 5,
+      "qa_minutes": 5,
+      "rubric": [
+        {
+          "criterion": "The margin mart is correct: the assessor's re-run from a clean checkout reproduces the reference figures",
+          "weight": 25
+        },
+        {
+          "criterion": "Ingestion is incremental and idempotent: a repeated load leaves counts and type 2 history unchanged",
+          "weight": 20
+        },
+        {
+          "criterion": "Transformations are tested and documented with lineage, and the contract with its classification is enforced in the build",
+          "weight": 20
+        },
+        {
+          "criterion": "The orchestrated pipeline recovers by re-running, and a second engine reads the open table format's snapshot",
+          "weight": 20
+        },
+        {
+          "criterion": "Defence: the decisions are explained, agent-written code is shown to be reviewed, and the injected failure is repaired live",
+          "weight": 15
+        }
+      ]
+    },
+    "labs": {
+      "kind": "notebooks",
+      "base": "labs/"
+    },
+    "tools": [
+      {
+        "slot": "Single-node analytical engine",
+        "examples": [
+          "DuckDB",
+          "Polars"
+        ]
+      },
+      {
+        "slot": "Ingestion",
+        "examples": [
+          "dlt",
+          "plain Python with stored load state"
+        ]
+      },
+      {
+        "slot": "Transformation framework and dataframe checks",
+        "examples": [
+          "SQLMesh",
+          "dbt",
+          "Pandera"
+        ]
+      },
+      {
+        "slot": "Data contract specification",
+        "examples": [
+          "Open Data Contract Standard (ODCS)",
+          "contract checks compiled to SQL tests"
+        ]
+      },
+      {
+        "slot": "Orchestrator",
+        "examples": [
+          "Dagster",
+          "Apache Airflow",
+          "Kestra"
+        ]
+      },
+      {
+        "slot": "Open table format and catalogue",
+        "examples": [
+          "Apache Iceberg with a REST catalogue",
+          "Delta Lake",
+          "DuckLake"
+        ]
+      },
+      {
+        "slot": "Distributed engine (demonstration)",
+        "examples": [
+          "Apache Spark",
+          "Trino"
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "group": "Engines and files",
+        "items": [
+          {
+            "title": "DuckDB documentation",
+            "url": "https://duckdb.org/docs/stable/"
+          },
+          {
+            "title": "DuckDB: the QUALIFY clause",
+            "url": "https://duckdb.org/docs/stable/sql/query_syntax/qualify"
+          },
+          {
+            "title": "Polars user guide",
+            "url": "https://docs.pola.rs/"
+          },
+          {
+            "title": "Apache Parquet documentation",
+            "url": "https://parquet.apache.org/docs/"
+          }
+        ]
+      },
+      {
+        "group": "Modelling, transformation and contracts",
+        "items": [
+          {
+            "title": "Kimball Group: type 2, add new row",
+            "url": "https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-2/"
+          },
+          {
+            "title": "dbt: data tests",
+            "url": "https://docs.getdbt.com/docs/build/data-tests"
+          },
+          {
+            "title": "dbt: node selection syntax, state selection included",
+            "url": "https://docs.getdbt.com/reference/node-selection/syntax"
+          },
+          {
+            "title": "Open Data Contract Standard (ODCS), repository",
+            "url": "https://github.com/bitol-io/open-data-contract-standard"
+          },
+          {
+            "title": "Open Data Contract Standard (ODCS), documentation",
+            "url": "https://bitol-io.github.io/open-data-contract-standard/latest/"
+          }
+        ]
+      },
+      {
+        "group": "Orchestration and table formats",
+        "items": [
+          {
+            "title": "Dagster: assets",
+            "url": "https://docs.dagster.io/guides/build/assets"
+          },
+          {
+            "title": "Dagster: partitions and backfills",
+            "url": "https://docs.dagster.io/guides/build/partitions-and-backfills"
+          },
+          {
+            "title": "Dagster: retries",
+            "url": "https://docs.dagster.io/guides/build/ops/op-retries"
+          },
+          {
+            "title": "Delta Lake transaction log protocol",
+            "url": "https://github.com/delta-io/delta/blob/master/PROTOCOL.md"
+          },
+          {
+            "title": "delta-rs, the Python and Rust library for Delta tables",
+            "url": "https://delta-io.github.io/delta-rs/"
+          }
+        ]
+      }
+    ]
+  }
+}

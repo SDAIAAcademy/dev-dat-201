@@ -1,0 +1,2074 @@
+---
+course: "Modern Data Engineering"
+code: "DEV-DAT-201"
+version: "2027.1.0"
+scope: "course"
+language: "en"
+view: "trainee"
+source: "https://sdaiaacademy.github.io/dev-dat-201/"
+---
+
+# Modern Data Engineering
+
+Build a batch pipeline that can safely run twice: analytical SQL, incremental loads with history, a tested star schema under a contract, orchestrated into an open table format
+
+Participants build one batch pipeline end to end for a fictional trading company whose margin report nobody trusts. They query raw extracts with analytical SQL, load an API and a database change feed incrementally, and model a star schema with a slowly changing supplier dimension. Tested transformations and an agreed data contract run under an orchestrator, and the result lands in an open table format that a second engine reads. All data is synthetic and deterministic. Log-based capture and streaming continue in DEV-DAT-203; contract versioning and observability in DEV-DAT-204.
+
+- **Audience:** Practitioners. Software, data and analytics engineers, BI developers and data modellers who move data from source systems to the people, models and agents that use it.
+- **Prerequisites:** FND-DAT-101 SQL and Relational Data; FND-PRG-102 Command Line, Git and Reproducible Environments; Writes Python scripts that read and write files
+- **Case study:** The trading company (fictional): A wholesale distributor of commercial kitchen and catering supplies in one unnamed region, whose monthly margin report nobody trusts. Its sources are weekly sales extracts, a supplier API, a change feed of supplier costs and a customer file, all synthetic and generated with a fixed seed; every code is invented and no person is named.
+
+## Outcomes
+
+- LO1 (Awareness): Distinguish transactional, warehouse, lake and lakehouse platforms and the workloads each serves, given five described workloads
+- LO2 (Applied): Analyse raw extracts with window functions, deduplication and incremental predicates in analytical SQL, given extracts with duplicates and late records
+- LO3 (Applied): Implement idempotent incremental loads from an API and a change feed, applying merges with type 2 history, given a paginated API and a repeated run of the same load
+- LO4 (Applied): Implement a dimensional model as version-controlled transformations with tests and documentation, given staging tables and the margin requirement
+- LO5 (Applied): Draft a data contract in an open standard and enforce it in the build, given a consumer's requirements and a seeded breaking change
+- LO6 (Performance): Build an orchestrated pipeline into an open table format that recovers from failure by re-running, given an injected mid-run failure
+
+## Day 1: Platform shapes and analytical SQL
+
+Where the margin report's numbers come from, read in place with SQL
+
+#### [day1#title] Platform shapes and analytical SQL
+
+*SDAIA Academy · Modern Data Engineering*
+
+Day 1: Where the margin report's numbers come from, read in place with SQL
+
+AI Engineering Track · 4 teaching days + capstone day · 4 sessions · 4 labs · DEV-DAT-201
+
+#### [day1#four-days-one-pipeline] Four days build one batch pipeline; the fifth re-runs and defends it
+
+*The course at a glance*
+
+- **Day 1 · Read.** Platform shapes, zones, window functions, columnar files.
+- **Day 2 · Load.** Idempotent loads, an API and a change feed with history, classification.
+- **Day 3 · Model.** Grain, a tested star schema, a contract, reviewing generated SQL.
+- **Day 4 · Run.** Orchestration, an open table format, a second engine, erasure.
+
+> **Capstone day.** The margin mart from raw sources to an open table format, re-run by the assessor from a clean checkout and defended for ten minutes.
+
+#### [day1#ai-policy] AI off for the first SQL and the supervised check, a tutor in the other labs, anything in the capstone
+
+*How this course uses AI*
+
+- **AI off.** The supervised check and the first SQL lab, Lab 1.3: your first graded SQL is your own.
+- **AI tutor.** In every other lab an assistant may explain an error or an idea. It does not write your solution.
+- **AI full.** In the capstone any tool is allowed. You review and defend any agent-written code.
+
+#### [day1#the-trading-company] A catering-supplies distributor whose margin report nobody trusts
+
+*One case study all week*
+
+The trading company sells commercial kitchen and catering supplies to restaurants, cafes, hotel kitchens and shops in one region. Finance has stopped believing the monthly margin report.
+
+- **Sales extracts.** A CSV file each week of the order lines that changed.
+- **Supplier API.** Paginated, changes since a date.
+- **Cost change feed.** Every change to a supplier's item cost.
+- **Customer file.** Some customers are sole traders.
+
+#### [day1#setup-check] Clone, sync, run the first cell
+
+*Lab environment*
+
+1. Colab: open Lab 1.1 from the course page; the first cell clones the repository and installs the packages.
+2. Laptop: clone, then `uv sync` in `labs/`; the data is generated by the first cell in about a second.
+3. No model key and no large download: the labs need the packages only.
+
+```bash
+# file: terminal (laptop option)
+git clone https://github.com/SDAIAAcademy/dev-dat-201
+cd dev-dat-201/labs
+uv sync
+uv run jupyter lab
+```
+
+#### [day1#agenda] Platform shapes and analytical SQL
+
+*Today*
+
+- **Session 1 · Transactional and analytical systems, and ELT**: Why the sales system cannot answer the margin question, which platform shape can, and why the data is loaded before it is transformed
+- **Session 2 · Raw, cleaned and served zones**: Three zones with three owners: the untouched extracts, a typed and checked copy, and the tables people read
+- **Session 3 · Window functions and incremental predicates**: Latest versions, running and rolling figures, and the predicate that finds late records
+- **Session 4 · Columnar files and partitioning**: Why analytical queries read less from columnar files, and how a partition lets them skip whole files
+
+### Session 1: Transactional and analytical systems, and ELT
+
+#### [day1#s1] Transactional and analytical systems, and ELT
+
+*Session 1*
+
+- Distinguish transactional, warehouse, lake and lakehouse platforms by the workload each serves
+- Explain extract, load, transform and where each step runs
+- Query raw CSV extracts in place with a single-node engine
+
+#### [day1#two-kinds-of-work] A sales system is built for many small writes; a margin report is one large read
+
+*Why the sales system cannot answer*
+
+|  | Transactional (OLTP) | Analytical (OLAP) |
+| --- | --- | --- |
+| Typical question | Reserve 12 pans for this order, now | Margin by branch and month, last three years |
+| Rows touched | A few, by key | Millions, by scan |
+| Shape of the data | Normalised, current state | Denormalised, history kept |
+| What matters | Every commit correct and fast | Throughput over whole columns |
+| Storage | Rows together | Columns together |
+
+#### [day1#four-platform-shapes] Four platform shapes, each answering a different need
+
+*Where analytical data lives*
+
+- **Transactional.** Current state, many small consistent writes. The source of most data here.
+- **Warehouse.** Cleaned, modelled tables with history, queried with SQL by many readers.
+- **Lake.** Files of any shape kept as delivered: cheap, replayable, no schema until read.
+- **Lakehouse.** Open table formats over lake files: warehouse guarantees, several engines on one copy.
+
+> **Shapes, not products.** One product can offer several shapes; the decision is which guarantees a workload needs.
+
+#### [day1#elt-not-etl] Load the raw data first, then transform it where it lands
+
+*Extract, load, transform*
+
+1. **Extract** Copy out of the source: files, an API, a change feed
+2. **Load** Keep it as delivered, with where and when it came from
+3. **Transform** Type, clean, model, test, in SQL, as versioned code
+
+- Transforming last means a wrong rule is fixed by re-running it over the raw data.
+- Transforming before loading (ETL) loses what the rule threw away.
+
+#### [day1#read-in-place] Query files where they lie before deciding to load them
+
+*A single-node analytical engine*
+
+```python
+# file: python · stock movements, a parallel example
+import duckdb
+con = duckdb.connect()
+con.sql("""
+  SELECT kind, count(*) AS moves, sum(qty) AS units
+  FROM read_csv('moves/*.csv',
+                all_varchar = true,
+                union_by_name = true,
+                filename = true)
+  GROUP BY kind ORDER BY kind""").show()
+```
+
+- **all_varchar.** Read text as text; type it later, on purpose.
+- **union_by_name.** Files with different columns line up by name.
+- **filename.** Every row remembers its file.
+
+#### [day1#sources-and-cadence] Four sources, four cadences, one report
+
+*What arrives, and when*
+
+| Source | Arrives as | Cadence | What can go wrong |
+| --- | --- | --- | --- |
+| Sales system | CSV of changed order lines | Weekly | A file sent twice; a column added |
+| Supplier API | JSON pages, changes since a date | Month end | A rate limit; a field added |
+| Procurement database | Change feed of item costs | Monthly files | An event delivered twice |
+| Customer file | CSV plus a change list | On request | Personal fields nobody needs |
+
+#### [day1#check-platform] Where does this workload belong?
+
+*Checkpoint*
+
+**Question:** The returns desk wants every photo of damaged goods kept for two years, untouched, so that a model can be trained on them later. Which platform shape fits?
+
+- A. Transactional database
+- B. Lake
+- C. Warehouse
+- D. Lakehouse table
+
+#### [day1#lab-1-1] Place the workloads, then read the extracts in place
+
+Lab 1.1 · 30 min
+
+Addition to the entry's lab lines, AI-tutor: place eight of the trading company's workloads on four platform shapes, then count and inspect the raw weekly extracts with DuckDB without loading them.
+
+[D1_1.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D1_1.ipynb)
+
+- [ ] Read the case brief and the eight workloads (4 min)
+- [ ] Place each workload and write a one-line reason (10 min)
+- [ ] Query the extracts in place: rows and columns per file (10 min)
+- [ ] Note two things in the raw data that would mislead a report (6 min)
+- [ ] ✱ Stretch: Find the extract whose header differs from the others and say what changed.
+
+### Session 2: Raw, cleaned and served zones
+
+#### [day1#s2] Raw, cleaned and served zones
+
+*Session 2*
+
+- Separate raw, cleaned and served data by who may change and who may read each
+- Type raw text columns and send rows that fail into quarantine with a reason
+- Trace a served figure back to the raw rows it came from
+
+#### [day1#three-zones] Raw, cleaned and served: three zones with three owners
+
+*Layered zones*
+
+- **Raw.** Exactly as delivered. Nobody edits it. Kept for replay and evidence.
+- **Cleaned.** Typed, checked, one version per record. Owned by the data engineers.
+- **Served.** Modelled for a reader: the margin mart. Owned with its consumer.
+
+> **Other names.** Bronze, silver and gold; landing, staging and marts. The names vary; the separation does not.
+
+#### [day1#raw-is-evidence] Keep raw as text, with the file it came from
+
+*The raw zone*
+
+- **Text in, types later:** a reader's guess turns `2026-02-30` into an error or a NULL, silently.
+- **The file name is lineage:** every served number can be traced to the files that fed it.
+- **A view over files** costs nothing and cannot be edited by mistake.
+- **Replay:** when a cleaning rule changes, the cleaned zone is rebuilt from raw.
+
+#### [day1#try-cast] TRY_CAST lets good rows through and marks the bad ones
+
+*From raw to cleaned*
+
+```sql
+-- file: sql · supplier invoices, a parallel example
+SELECT invoice_id,
+       TRY_CAST(invoiced_on AS DATE)  AS invoiced_on,
+       TRY_CAST(amount AS DECIMAL(12,2)) AS amount,
+       invoiced_on AS invoiced_on_text
+FROM raw.invoices;
+-- a value present as text but NULL once
+-- typed is a failure, not a missing value
+```
+
+- **CAST.** One bad value stops the whole query; the error names a value, not the rows.
+- **TRY_CAST.** The bad value becomes NULL; keep the text beside it so you can tell failure from absence.
+
+#### [day1#quarantine] Every rejected row goes to quarantine with a reason
+
+*Nothing disappears*
+
+| Rule | Reason recorded | Who acts |
+| --- | --- | --- |
+| Date does not parse | `invoiced_on not a date` | The source owner corrects and re-sends |
+| Amount not positive | `amount not positive` | Finance decides: credit note or error |
+| Unknown supplier | `supplier not in master` | Procurement adds or rejects |
+
+> **The check.** Cleaned rows plus quarantined rows equal raw rows. If not, a rule dropped data silently.
+
+#### [day1#trace-back] A served figure you cannot trace is a figure nobody should trust
+
+*Lineage by hand*
+
+**Served** One day's revenue → **Cleaned** The rows that summed to it → **Raw** The files those rows came from
+
+In Lab 1.2 you trace one day back. Count rows and distinct lines per file: if the two differ, or a file appears that should not, the served figure is wrong.
+
+#### [day1#zones-as-schemas] In a single DuckDB file, the zones are schemas
+
+*On one machine*
+
+```sql
+-- file: sql
+CREATE SCHEMA raw;      -- views over the delivered files
+CREATE SCHEMA cleaned;  -- typed tables and the quarantine
+CREATE SCHEMA served;   -- what finance reads
+```
+
+#### [day1#check-zones] Where should the fix go?
+
+*Checkpoint*
+
+**Question:** The supplier invoice files contain three rows whose amount reads "12,50" with a comma. Finance needs those invoices in this month's figures. Where does the fix belong?
+
+- A. Edit the three rows in the raw files
+- B. Correct the totals by hand in the served table
+- C. Drop the rows in the cleaned zone
+- D. A documented parsing rule in the cleaned zone, and a request to the source owner
+
+#### [day1#lab-1-2] Build the three zones and quarantine bad rows
+
+Lab 1.2 · 30 min
+
+Addition to the entry's lab lines, AI-tutor: keep the extracts untouched as the raw zone, build a typed cleaned zone that sends rows that fail to quarantine with a reason, and serve one daily revenue table from it.
+
+[D1_2.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D1_2.ipynb)
+
+- [ ] Create the raw zone as a view over the files (5 min)
+- [ ] Type every column and count what fails (8 min)
+- [ ] Route failing rows to quarantine with a reason (7 min)
+- [ ] Serve daily revenue and trace one day back to its rows (10 min)
+- [ ] ✱ Stretch: Add a rule that quarantines a line with a discount above 50 percent and count what it catches.
+
+### Session 3: Window functions and incremental predicates
+
+#### [day1#s3] Window functions and incremental predicates
+
+*Session 3*
+
+- Keep the latest version of each record with ROW_NUMBER over a partition
+- Compute running and rolling figures with window frames
+- Select new and changed rows by update time, not by business date
+
+#### [day1#versions-not-copies] A changed record is a new version; a re-sent record is a copy
+
+*Several rows, one line*
+
+| Invoice | Status | updated_at | File | What it is |
+| --- | --- | --- | --- | --- |
+| INV-0042 | open | day 3 | week 1 | First version |
+| INV-0042 | paid | day 9 | week 2 | A newer version |
+| INV-0042 | paid | day 9 | week 2, sent again | A copy of that version |
+
+- Summing all three counts the invoice three times.
+- Keep one row per key: the latest version, once.
+
+#### [day1#row-number-latest] ROW_NUMBER numbers the versions; keep number one
+
+*Window functions*
+
+```sql
+-- file: sql · supplier invoices
+SELECT * EXCLUDE (rn) FROM (
+  SELECT *,
+         row_number() OVER (
+           PARTITION BY invoice_id            -- one group per key
+           ORDER BY updated_at DESC,          -- newest first
+                    extracted_at DESC         -- tie-break: latest delivery
+         ) AS rn
+  FROM cleaned.invoices)
+WHERE rn = 1;
+```
+
+#### [day1#rank-or-row-number] RANK keeps both copies of a tie; ROW_NUMBER keeps one
+
+*The tie trap*
+
+| Row | updated_at | ROW_NUMBER | RANK |
+| --- | --- | --- | --- |
+| paid (week 2) | day 9 | 1 | 1 |
+| paid (week 2, sent again) | day 9 | 2 | 1 |
+| open (week 1) | day 3 | 3 | 3 |
+
+#### [day1#frames] A frame says which rows a window sums: by position or by value
+
+*Running and rolling*
+
+```sql
+-- file: sql · daily stock receipts
+SELECT received_on, units,
+  sum(units) OVER (ORDER BY received_on
+    ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS by_rows,
+  sum(units) OVER (ORDER BY received_on
+    RANGE BETWEEN INTERVAL 6 DAY PRECEDING
+              AND CURRENT ROW) AS by_days
+FROM daily_receipts;
+```
+
+- **ROWS.** The six rows before. A day without receipts has no row, so seven rows can span ten days.
+- **RANGE.** The six days before, by the value of the date. A missing day stays missing.
+
+#### [day1#first-and-previous] FIRST_VALUE finds a first event; LAG compares with the previous row
+
+*More window functions*
+
+```sql
+-- file: sql · supplier invoices
+SELECT supplier_code, invoiced_on, amount,
+  first_value(invoiced_on) OVER w AS first_invoice,
+  amount - lag(amount) OVER w     AS change_from_previous
+FROM invoices
+WINDOW w AS (PARTITION BY supplier_code ORDER BY invoiced_on);
+```
+
+#### [day1#incremental-predicate] Select changes by when they changed, not by the date of the business event
+
+*What changed since last time?*
+
+- **By business date.** `WHERE invoiced_on > :last_load` never sees an old invoice that was paid today, or one keyed in late.
+- **By change time.** `WHERE updated_at > :watermark` sees every new and changed row since the last load, whatever its business date.
+
+- The **watermark** is the largest `updated_at` already loaded, stored after each load.
+- Late records are normal: a branch that keys in orders a week later is still selling.
+- A monthly report cut on the delivery date moves sales between months.
+
+#### [day1#ten-figures] Ten figures in one notebook, without AI
+
+*Lab 1.3, the graded lab*
+
+- Graded: your trainer marks the run and asks you to explain one step.
+- Checks say PASS or "not yet"; they never show the expected value.
+- Write each figure's SQL so that someone else can rerun it.
+
+#### [day1#check-windows] Which query keeps one row per invoice?
+
+*Checkpoint*
+
+**Question:** Some invoices appear twice with the same status and the same updated_at, because one file was delivered twice. You need exactly one row per invoice, the latest.
+
+- A. ROW_NUMBER over invoice_id, ordered by updated_at and then extracted_at, keep 1
+- B. RANK over invoice_id, ordered by updated_at, keep 1
+- C. GROUP BY invoice_id with max(updated_at)
+- D. SELECT DISTINCT over all columns
+
+#### [day1#lab-1-3] Query raw extracts with window functions (AI-off)
+
+Lab 1.3 · 45 min
+
+Entry lab, graded, AI-off: remove re-sent copies, keep each line's latest status, find late records and reproduce ten reference figures for the finance lead.
+
+[D1_3.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D1_3.ipynb)
+
+- [ ] Count raw lines and re-sent copies (6 min)
+- [ ] Keep the latest version of each line with ROW_NUMBER (9 min)
+- [ ] Find late records and changed statuses (8 min)
+- [ ] Net revenue per month on the latest versions (8 min)
+- [ ] Rolling seven-day revenue and each customer's first order month (10 min)
+- [ ] Compare your three months with the legacy report (4 min)
+- [ ] ✱ Stretch: Write the predicate the weekly load should use, and show that it picks up every late record a predicate on order date misses.
+
+### Session 4: Columnar files and partitioning
+
+#### [day1#s4] Columnar files and partitioning
+
+*Session 4*
+
+- Explain why columnar files read less than row files for analytical queries
+- Partition a table by the column most queries filter on
+- Measure files read and query time, and label timings as machine-dependent
+
+#### [day1#debrief-ten-figures] February was overstated by more than a third
+
+*Debrief of Lab 1.3*
+
+| Month | Legacy report | Latest versions, completed |
+| --- | --- | --- |
+| January | 18,446,519.07 | 18,122,922.22 |
+| February | 23,590,750.79 | 17,150,838.98 |
+| March | 19,642,638.16 | 19,550,064.85 |
+
+- February holds the re-sent extract and every status version; the legacy report summed them all.
+- January and March differ by the months being cut on extract date and by cancelled and returned lines.
+
+#### [day1#rows-or-columns] An analytical query reads a few columns of many rows; store it that way
+
+*Columnar files*
+
+- **Row file (CSV).** Every query parses every byte of every row, as text.
+- **Column file (Parquet).** Each column stored together, typed, encoded, compressed; a query reads only its columns.
+
+- **2.17 MB** 60,000 stock movements as CSV
+- **0.49 MB** the same rows as Parquet
+
+#### [day1#inside-parquet] Row groups, column chunks and statistics let a reader skip
+
+*Inside a Parquet file*
+
+1. **File** Footer with the schema and statistics
+2. **Row group** A block of rows; min and max per column
+3. **Column chunk** One column of the block, encoded and compressed
+
+A filter on a column skips every row group whose minimum and maximum exclude the value, without reading it.
+
+#### [day1#partition-pruning] A partition column in the folder name lets a query skip whole files
+
+*Partitioning*
+
+```bash
+# file: layout
+moves/
+  month=2025-01/data_0.parquet
+  month=2025-02/data_0.parquet
+  ...
+  month=2025-12/data_0.parquet
+```
+
+```bash
+# file: EXPLAIN ANALYZE, month = '2025-06'
+Scanning Files: 1/12
+```
+
+The value lives in the folder name, not in the file: tell the reader with `hive_partitioning`.
+
+#### [day1#choose-the-partition] Partition on a low-cardinality column that most queries filter on
+
+*Which column?*
+
+| Candidate | Values | Verdict |
+| --- | --- | --- |
+| Month of the order | 12 a year | Good: finance filters by month |
+| Branch | 3 | Good only if most queries are per branch |
+| Order number | Thousands | Bad: tiny files, no query filters on it |
+| Exact timestamp | Millions | Bad: one file per event |
+
+#### [day1#honest-timings] Report files and bytes read; label every timing with its machine
+
+*Measuring*
+
+- Files and bytes read do not depend on the laptop; milliseconds do.
+- Run three times and keep the fastest: the first run warms the cache.
+- Compare ratios on one machine, never seconds across machines.
+
+#### [day1#check-columnar] Which layout serves this query best?
+
+*Checkpoint*
+
+**Question:** Procurement asks one question many times a day: units received per item for one month. The stock movements are three years of daily CSV files.
+
+- A. Keep the CSV files and add more memory
+- B. Parquet partitioned by movement id
+- C. Parquet partitioned by month
+- D. One large Parquet file, unsorted
+
+#### [day1#lab-1-4] Partitioned Parquet: measure what a query reads
+
+Lab 1.4 · 30 min
+
+Addition to the entry's lab lines: write the cleaned lines to Parquet partitioned by month, then measure the files a query touches and its time against the CSV extracts.
+
+[D1_4.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D1_4.ipynb)
+
+- [ ] Write the cleaned zone to Parquet, partitioned by month (6 min)
+- [ ] Compare the size of the CSV and Parquet files (5 min)
+- [ ] Count the files a one-month query reads, with and without the partition (8 min)
+- [ ] Time the same query on CSV and Parquet three times each (8 min)
+- [ ] Record the results with your machine noted (3 min)
+- [ ] ✱ Stretch: Partition by branch instead and say which layout finance's monthly query prefers, with your numbers.
+
+#### [day1#wrap-up] Three things to keep
+
+*Day 1 · wrap-up*
+
+- **Raw stays raw.** Keep what was delivered; type and fix in the cleaned zone, with a quarantine that adds up.
+- **One version per key.** ROW_NUMBER with a tie-break keeps the latest version once; copies and versions are different things.
+- **Change time, not business date.** Incremental loads select by when a row changed; late records are normal.
+
+#### [day1#next] Day 2: Ingestion and change
+
+*Next*
+
+Loads that can run twice: files, a paginated API and a change feed with history. Finish Lab 1.4 if needed, and read the Lab 2.2 introduction.
+
+## Day 2: Ingestion and change
+
+Loads that can run twice and keep history
+
+#### [day2#title] Ingestion and change
+
+*SDAIA Academy · Modern Data Engineering*
+
+Day 2: Loads that can run twice and keep history
+
+AI Engineering Track · 4 teaching days + capstone day · 4 sessions · 4 labs · DEV-DAT-201
+
+#### [day2#agenda] Ingestion and change
+
+*Today*
+
+- **Session 1 · Schema drift and idempotent loads**: A load that can run again without doubling anything, and a schema that may grow without warning
+- **Session 2 · Change data capture, merge and slowly changing dimensions**: Watermarks, cursors and change feeds applied at most once, with type 2 history
+- **Session 3 · Single node first, distributed when measured**: One machine handles more than most teams expect; measure before adding a cluster
+- **Session 4 · Classifying fields and dropping what is not needed**: Every source field gets a classification and a reason to stay, or it does not reach the served layer
+
+#### [day2#check-review-day1] Which predicate finds every changed row since the last load?
+
+*Review of Day 1*
+
+**Question:** The warehouse's stock counts are corrected days after they are taken. Last night's load stored the largest `updated_at` it saw. Tonight's load must pick up every new count and every correction.
+
+- A. WHERE counted_on > the date of the last load
+- B. WHERE updated_at > the stored watermark
+- C. WHERE counted_on within the last seven days
+- D. ROW_NUMBER over the count id, keep 1
+
+### Session 1: Schema drift and idempotent loads
+
+#### [day2#s1] Schema drift and idempotent loads
+
+*Session 1*
+
+- Design a file load whose re-run adds nothing
+- Record load state: what was loaded, when, and with which content hash
+- Absorb an added column by name without breaking earlier loads
+
+#### [day2#it-will-run-twice] Every load will run twice one day
+
+*The second run*
+
+- **A retry.** The scheduler retries after a timeout that hid a success.
+- **A restart.** The machine restarts in the middle of a run.
+- **A backfill.** Someone reloads last month after a fix.
+- **A re-delivery.** The source sends the same data again.
+
+A load that doubles its rows on the second run turns every one of these into a wrong report.
+
+#### [day2#idempotent] Running a load twice leaves the same result as running it once
+
+*Idempotent loads*
+
+- **Replace a slice.** Delete the month, insert the month, in one transaction.
+- **Merge by key.** Update the rows whose key exists, insert the rest.
+- **Skip by log.** Record what was loaded; load only what is not recorded.
+
+#### [day2#load-log] A load log records each file by the hash of its content
+
+*Skip by log*
+
+| file_name | sha256 | rows | loaded_at |
+| --- | --- | --- | --- |
+| notes_week_01.csv | 9c1e… | 412 | day 8 |
+| notes_week_02.csv | 47ab… | 398 | day 15 |
+| notes_week_02 (copy).csv | 47ab… | 0 | skipped |
+
+```python
+# file: python · delivery notes, a parallel example
+digest = sha256(path.read_bytes()).hexdigest()
+if con.execute("SELECT 1 FROM load_log WHERE sha256 = ?",
+               [digest]).fetchone():
+    return 0                      # loaded before
+insert_rows(path)
+log(path.name, digest, rows)
+```
+
+#### [day2#hash-or-name] A name says where a file was put; a hash says what is in it
+
+*What identifies a file?*
+
+- The same content under two names: a hash skips the second.
+- One name reused for new content: a hash loads it.
+- The same rows with a new export time: a new hash. Only a key on the rows themselves catches it.
+
+#### [day2#schema-drift] Sources change shape without asking
+
+*Schema drift*
+
+```sql
+-- file: sql · delivery notes
+-- week 9 adds vehicle_code
+ALTER TABLE landing ADD COLUMN vehicle_code VARCHAR;
+
+INSERT INTO landing BY NAME
+SELECT *, 'notes_week_09.csv' AS source_file
+FROM read_csv('notes_week_09.csv', all_varchar = true);
+```
+
+- **By position.** A new column in the middle shifts every value after it into the wrong column, often silently.
+- **By name.** Each value lands in its own column; an unknown column is refused until someone adds it.
+
+#### [day2#drift-policy] A drift policy says what the load does with each kind of change
+
+*Decide before it happens*
+
+| Change | Load does | Then |
+| --- | --- | --- |
+| Column added | Absorb by name | Classify the new field before it is served |
+| Column removed | Stop and alert | Ask the owner: gone, or renamed? |
+| Type changed | Load as text; quarantine what fails | Agree the type with the owner |
+| Column renamed | Seen as removed plus added | Map it in the cleaned zone |
+
+#### [day2#check-idempotent] Which load can run twice safely?
+
+*Checkpoint*
+
+**Question:** The delivery-note load runs nightly. Last night it inserted the rows, then crashed before writing its log row. Tonight it runs again.
+
+- A. Insert the rows, then write the log row, as two statements
+- B. Skip any file whose name is already in the landing table
+- C. Write the log row first, then insert the rows
+- D. Insert the rows and the log row in one transaction
+
+#### [day2#lab-2-1] A file load that a re-run cannot double
+
+Lab 2.1 · 30 min
+
+Addition to the entry's lab lines: a load log keyed by content hash, a re-run that adds nothing, and a new column absorbed by name.
+
+[D2_1.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D2_1.ipynb)
+
+- [ ] Load one extract and log it (6 min)
+- [ ] Skip files whose hash is already logged (8 min)
+- [ ] Re-run the whole load and compare counts (6 min)
+- [ ] Absorb the new column by name, not by position (7 min)
+- [ ] Explain why the re-sent copy passes the hash check, and what removes its lines (3 min)
+- [ ] ✱ Stretch: Load each file and its log row in one transaction, and show that a failure in the middle leaves neither.
+
+### Session 2: Change data capture, merge and slowly changing dimensions
+
+#### [day2#s2] Change data capture, merge and slowly changing dimensions
+
+*Session 2*
+
+- Page through an API with a cursor and a stored watermark
+- Apply a change feed in log order, at most once, deletes included
+- Keep type 2 history with validity ranges and a current flag
+
+#### [day2#capture-change] Three ways to learn what changed in a source
+
+*Change data capture*
+
+- **Compare snapshots.** Copy everything, diff with yesterday. Simple, expensive, misses changes between copies.
+- **Query by change time.** Ask for rows changed since a watermark. Needs a reliable change time; misses deletes and in-between versions.
+- **Read a change feed.** Every insert, update and delete in commit order. Complete, but each event must be applied once.
+
+#### [day2#watermark-cursor] The watermark says where the last load ended; the cursor says where this page ends
+
+*An incremental API*
+
+```python
+# file: python · a carrier's delivery-status API, a parallel example
+since, cursor, rows = load_state("carrier_api"), None, []
+while True:
+    body = get(f"/deliveries?updated_since={since}" + (f"&cursor={cursor}" if cursor else ""))
+    rows += body["data"]
+    cursor = body["next_cursor"]
+    if not cursor:
+        break
+merge(rows)                                         # first the data ...
+save_state("carrier_api", max((r["updated_at"] for r in rows), default=since))  # ... then the watermark
+```
+
+#### [day2#merge] Compare each incoming row with the current version, and act only on a difference
+
+*Merge by key*
+
+1. **Hash** the tracked fields of each incoming row
+2. **Join** to the current version by key
+3. **Same hash** nothing to do
+4. **New or different** close and insert
+
+Fetching the same rows twice then changes nothing: the second time every hash matches.
+
+#### [day2#scd-types] Type 1 overwrites; type 2 keeps every version with its validity
+
+*Slowly changing dimensions*
+
+| item | storage_zone | valid_from | valid_to | is_current |
+| --- | --- | --- | --- | --- |
+| IT-0042 | Z-cold | 2000-01-01 | day 40 | false |
+| IT-0042 | Z-dry | day 40 | NULL | true |
+
+- A fact joins to the version valid on its own date: `d >= valid_from AND d < coalesce(valid_to, '9999-12-31')`, closed at the start and open at the end, so the change day matches one version only.
+- The first version you ever saw is assumed valid from the start, and the notes say so.
+
+#### [day2#feed-once] In log order, at most once, deletes included
+
+*Applying a change feed*
+
+- **Log order:** sort by the sequence number, never by arrival.
+- **At most once:** store the last sequence number applied; skip anything at or below it, and any event delivered twice.
+- **Deletes:** close the current version and open none. History stays, because old facts still need it.
+
+#### [day2#lab-2-2-brief] Two incremental loads, then the same loads again
+
+*Lab 2.2, the graded lab*
+
+- The supplier API runs on your own machine; set its clock to each month end and load.
+- The proof is the second run: zero changes and identical history.
+- Graded: your trainer marks the run; checks say PASS or "not yet", never the value.
+
+#### [day2#check-scd] What does the second run do?
+
+*Checkpoint*
+
+**Question:** The storage-zone load fetched the same twenty items twice because a retry fired after a timeout. Each item's zone is unchanged since the first fetch. What should the second merge do?
+
+- A. Nothing: every incoming hash equals the current version's
+- B. Close the twenty current versions and open twenty new ones
+- C. Overwrite the twenty rows in place
+- D. Stop with an error, because the rows were already loaded
+
+#### [day2#lab-2-2] Incremental API and change-feed loads with history
+
+Lab 2.2 · 45 min
+
+Entry lab, graded: the supplier API loaded with a cursor and a watermark, the cost change feed applied as type 2 history, then every load repeated with nothing changed.
+
+[D2_2.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D2_2.ipynb)
+
+- [ ] Page through the API and store the watermark (9 min)
+- [ ] Merge suppliers as type 2 history (9 min)
+- [ ] Apply the cost feed in log order, once (10 min)
+- [ ] Repeat every load and compare counts and history (8 min)
+- [ ] Write the run log (5 min)
+- [ ] Find what the monthly API loads could not see (4 min)
+- [ ] ✱ Stretch: Handle the rate limit the API returns on one request with a wait and a retry, and log it.
+
+### Session 3: Single node first, distributed when measured
+
+#### [day2#s3] Single node first, distributed when measured
+
+*Session 3*
+
+- Estimate whether a workload fits one machine from its size and growth
+- Measure run time of one query on two single-node engines at growing sizes
+- State the evidence that would justify a distributed engine
+
+#### [day2#debrief-2-2] Three month-end loads kept 38 supplier versions and missed five
+
+*Debrief of Lab 2.2*
+
+- **38 / 30** supplier versions / current
+- **205 / 164** cost versions / current
+- **0** changes on the second run
+
+- Four suppliers changed before the first load ever ran: their December versions were never seen.
+- One supplier changed twice in February; a month-end load sees only the last change.
+- The cost feed missed nothing: a feed carries every change, a "changed since" API only the latest.
+
+#### [day2#how-big] Most analytical data fits on one machine
+
+*How big is big?*
+
+| Data | Rough size | One machine? |
+| --- | --- | --- |
+| This quarter's order lines | About 11 thousand rows, under 1 MB as Parquet | Trivially |
+| Ten years of a mid-sized distributor | Tens of millions of rows, a few GB | Yes, in seconds |
+| Every click of a national app | Billions of rows a day, many TB | Measure: probably not |
+
+#### [day2#single-node-engines] Columnar, vectorised and able to spill to disk
+
+*Single-node engines*
+
+- **DuckDB.** An in-process SQL database: no server, reads Parquet and CSV in place, spills larger-than-memory work to disk.
+- **Polars.** A data frame library with a lazy query planner: the same kind of plan, written as Python expressions.
+
+#### [day2#what-a-cluster-costs] A cluster adds capacity, and also network, coordination and operations
+
+*Distributed engines*
+
+- **What it adds.**
+  - Data larger than one machine's disks
+  - Work split across many machines
+  - Many heavy users at once
+- **What it costs.**
+  - Data shuffled over the network
+  - Start-up and scheduling time on every job
+  - A platform to run, secure and pay for
+
+#### [day2#evidence-for-scale] Move to a distributed engine on evidence, not on fashion
+
+*When to move*
+
+- The data, even compressed and spilled, does not fit one machine.
+- The run misses its deadline after the query and the layout are tuned.
+- Concurrent users queue behind each other on one machine.
+
+#### [day2#measure-honestly] Grow the input, keep the machine, record both
+
+*Measuring*
+
+- Scale the same data by copies with distinct keys, so the engine cannot shortcut duplicates.
+- Check that both engines give the same answer before timing them.
+- Best of three, machine noted, ratios compared.
+
+#### [day2#check-scale] What should the team do?
+
+*Checkpoint*
+
+**Question:** The stock-movement history is 40 million rows, 2 GB as Parquet, growing 10% a year. The nightly aggregation takes four minutes on one machine and must finish within an hour. A vendor proposes a cluster.
+
+- A. Adopt the cluster now, before the data grows
+- B. Rewrite the job for a cluster to make it faster
+- C. Stay on one machine and record the size and run time to watch
+- D. Keep only the last year of movements
+
+#### [day2#lab-2-3] Measure two engines at three sizes
+
+Lab 2.3 · 30 min
+
+Addition to the entry's lab lines: run the margin aggregation on DuckDB and Polars at one, four and sixteen times the quarter's lines, record the times with the machine noted, and write when a distributed engine would pay off.
+
+[D2_3.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D2_3.ipynb)
+
+- [ ] Build the scaled inputs (5 min)
+- [ ] Time the aggregation on DuckDB at each size (8 min)
+- [ ] Time it on Polars at each size (7 min)
+- [ ] Tabulate time against rows (5 min)
+- [ ] Write the threshold you would watch, with your machine noted (5 min)
+- [ ] ✱ Stretch: Repeat the largest size with a low memory limit for DuckDB and see whether it spills to disk or fails.
+
+### Session 4: Classifying fields and dropping what is not needed
+
+#### [day2#s4] Classifying fields and dropping what is not needed
+
+*Session 4*
+
+- Classify every source field and record why
+- Drop or pseudonymise personal fields the margin report does not need
+- Test that no contact field reaches the served layer
+
+#### [day2#why-classify] Loading first means you hold data you never asked for
+
+*ELT keeps everything*
+
+- The raw zone keeps every field a source sends, including ones nobody needs.
+- A field that arrives without warning (Session 1's drift) may be personal data.
+- The PDPL limits collected personal data to the minimum necessary for the purpose (Article 11(3)).
+
+#### [day2#classification-levels] Four levels by the harm disclosure would do
+
+*A classification scheme*
+
+| Level | Example in the warehouse's visitor log |
+| --- | --- |
+| Top Secret | None here |
+| Secret | The visitor's phone number |
+| Restricted | Visit times, purpose of visit |
+| Public | The warehouse's opening hours |
+
+> **Whose scheme?** The national Data Classification Policy defines these four levels for public entities. The trading company is private: the course uses them as the company's own rule, modelled on the national levels.
+
+#### [day2#personal-or-not] Does the field identify a person, directly or indirectly?
+
+*The second question*
+
+- **Personal.** A visitor's name or phone; a code that points to one visitor's record; a sole trader's business details.
+- **Not personal.** A company's code; a count of visits per day; the warehouse's opening hours.
+
+#### [day2#keep-pseudonymise-drop] Keep, pseudonymise or drop, and write down why
+
+*One action per field*
+
+| Visitor log field | Needed for visits per day? | Action |
+| --- | --- | --- |
+| visit_time | Yes | Keep |
+| visitor_id | Only to count repeat visits | Pseudonymise |
+| phone, name | No | Drop before the cleaned zone |
+
+#### [day2#keyed-pseudonym] Use a keyed hash, and keep the key out of the repository
+
+*Pseudonyms*
+
+```python
+# file: python · visitor ids
+import hmac, hashlib
+def pseudonym(visitor_id: str, key: bytes) -> str:
+    return "VK-" + hmac.new(key, visitor_id.encode(), hashlib.sha256).hexdigest()[:16]
+```
+
+- The same id always gives the same pseudonym, so joins still work.
+- Without the key, nobody can recompute it from a list of possible ids.
+
+#### [day2#pseudonymous-not-anonymous] Pseudonymised data is still personal data
+
+*A common mistake*
+
+Whoever holds the key, or enough other fields, can link a pseudonym back to a person. Pseudonymisation lowers the risk; it does not remove the obligations. The served table still has a classification, an owner and a test.
+
+#### [day2#check-classify] What should happen to this field?
+
+*Checkpoint*
+
+**Question:** The visitor log gains a field, `emergency_contact_phone`. The report built on it counts visits per day and per visiting company.
+
+- A. Keep it in the served table in case it is useful later
+- B. Drop it before the served layer and record the decision
+- C. Pseudonymise it and keep it in the served table
+- D. Keep it but hide the column in the dashboard
+
+#### [day2#lab-2-4] Classify every field, keep only what the report needs
+
+Lab 2.4 · 30 min
+
+Addition to the entry's lab lines: a classification register, a keyed pseudonym for the customer code, no contact field served, and a test that proves it.
+
+[D2_4.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D2_4.ipynb)
+
+- [ ] List every source field with the system it comes from (5 min)
+- [ ] Classify each field and mark whether the margin report needs it (8 min)
+- [ ] Pseudonymise the customer code with a keyed hash (6 min)
+- [ ] Build the served customer table without contact fields (6 min)
+- [ ] Test the served layer for contact data (5 min)
+- [ ] ✱ Stretch: Show why an unkeyed hash of the customer code protects nothing: reverse it for all 400 codes.
+
+#### [day2#wrap-up] Three things to keep
+
+*Day 2 · wrap-up*
+
+- **Twice is the test.** A load is finished when running it again changes nothing.
+- **History on purpose.** Type 2 with validity ranges, and a note on what a source could not tell you.
+- **Minimum necessary.** Every field classified; only what the report needs is served.
+
+#### [day2#next] Day 3: Modelling, transformation and contracts
+
+*Next*
+
+A star schema built as tested dbt models, a contract with the finance lead, and a review of SQL an agent wrote.
+
+## Day 3: Modelling, transformation and contracts
+
+A star schema as tested code, held to a contract
+
+#### [day3#title] Modelling, transformation and contracts
+
+*SDAIA Academy · Modern Data Engineering*
+
+Day 3: A star schema as tested code, held to a contract
+
+AI Engineering Track · 4 teaching days + capstone day · 4 sessions · 4 labs · DEV-DAT-201
+
+#### [day3#agenda] Modelling, transformation and contracts
+
+*Today*
+
+- **Session 1 · Grain, facts and dimensions**: One sentence of grain decides every join; a reconciliation catches the join that breaks it
+- **Session 2 · Tests, environments and state-aware builds**: Models as version-controlled SQL, tests that stop a build, two targets, and rebuilding only what changed
+- **Session 3 · Open contract standards**: A contract written in an open standard, with classification, compiled into checks the build cannot skip
+- **Session 4 · Verifying agent-written transformations**: Generated SQL is reviewed like any other: against the grain, the tests and a reconciliation
+
+#### [day3#check-review-day2] Which validity range is right?
+
+*Review of Day 2*
+
+**Question:** An item moved from the cold zone to the dry zone on day 40. The storage-zone history is type 2. Which pair of rows records it correctly?
+
+- A. Cold valid until day 40, not current; dry valid from day 40, current
+- B. One row, dry, valid from the first day, current
+- C. Cold valid from the first day, current; dry valid from day 40, current
+- D. Cold valid until the day the load ran; dry valid from that day
+
+### Session 1: Grain, facts and dimensions
+
+#### [day3#s1] Grain, facts and dimensions
+
+*Session 1*
+
+- Declare the grain of a fact table in one sentence
+- Join each fact row to the dimension version valid on its date
+- Detect a fan-out join by reconciling counts and sums
+
+#### [day3#grain-first] Declare the grain: what one row of the fact stands for
+
+*Before any SQL*
+
+- **A grain sentence.** "One row per stock movement, as last corrected, with the item's storage zone on the day it moved."
+- **Its key.** The columns whose values identify exactly one row: here `move_id`. A test will hold you to it.
+
+Every later question (which join, which date, which version) is answered by the grain sentence.
+
+#### [day3#star-schema] A fact table of events, surrounded by the things that describe them
+
+*Facts and dimensions*
+
+1. **dim_item** category, unit
+2. **fct_stock_movement** one row per movement: qty, value
+3. **dim_zone** versions over time
+
+- **Facts** are events with numbers you add up.
+- **Dimensions** are the things you filter and group by, kept with their history.
+- A dimension date table lets every report use the same months and weekdays.
+
+#### [day3#version-keys] A fact row points to the dimension version valid on its own date
+
+*Joining to history*
+
+```sql
+-- file: sql · stock movements
+select m.move_id, m.moved_on, z.zone_sk, m.qty
+from movements m
+left join dim_zone z
+  on z.item_code = m.item_code
+ and m.moved_on >= z.valid_from and m.moved_on < z.valid_to   -- one version only
+```
+
+- The surrogate key (`zone_sk`) names the version, not the item.
+- Half-open ranges (from inclusive, to exclusive) never match two versions on the change day.
+
+#### [day3#fan-out] A join that matches more than one row multiplies the fact
+
+*The silent multiplier*
+
+| move_id | item | zone rows matched | qty counted |
+| --- | --- | --- | --- |
+| MV-0101 | IT-0042 | 1 | 12 |
+| MV-0102 | IT-0077 | 2 (item stored in two zones) | 2 × 8 |
+
+- No error, no warning: the totals are simply larger.
+- The causes: a key that is not unique on the other side, a missing date condition, two current versions.
+
+#### [day3#reconcile] Reconcile rows, distinct keys and a sum, before and after every join
+
+*Proving the grain held*
+
+```sql
+-- file: sql
+select count(*), count(distinct move_id), sum(qty) from movements;
+select count(*), count(distinct move_id), sum(qty) from fct_stock_movement;
+-- all three equal, or a join changed the grain
+```
+
+#### [day3#additive] Store what adds up; compute ratios from the sums
+
+*Measures*
+
+| Measure | Add across rows? | So |
+| --- | --- | --- |
+| Quantity, value, cost | Yes | Store per row |
+| Stock on hand | Across items, not across days | Take the last day of the period |
+| Margin percent | Never | sum(margin) / sum(revenue) at the level asked |
+
+#### [day3#check-grain] What does the reconciliation tell you?
+
+*Checkpoint*
+
+**Question:** Before the zone join: 60,000 rows, 60,000 distinct move ids, 1.2 million units. After it: 60,410 rows, 60,000 distinct move ids, 1.21 million units.
+
+- A. The join dropped 410 movements
+- B. The join added 410 new movements
+- C. Some movements matched two zone rows; the join fanned out
+- D. The difference is rounding in the units
+
+#### [day3#lab-3-1] Declare the grain and catch a fan-out
+
+Lab 3.1 · 25 min
+
+Addition to the entry's lab lines: the margin fact's grain, a naive cost join caught by a reconciliation, and the fix: the primary supplier's cost valid on the order date.
+
+[D3_1.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D3_1.ipynb)
+
+- [ ] Write the grain and the columns that identify a row (4 min)
+- [ ] Join lines to every supplier cost and reconcile counts (6 min)
+- [ ] Fix the join with the primary supplier and the order date (9 min)
+- [ ] Compare the margin from today's price list with the dated cost (6 min)
+- [ ] ✱ Stretch: Find the item that gained a second supplier in March and show what the naive join does to that month.
+
+### Session 2: Tests, environments and state-aware builds
+
+#### [day3#s2] Tests, environments and state-aware builds
+
+*Session 2*
+
+- Build models as version-controlled SQL with tests and documentation
+- Run one project against a development and a production target
+- Rebuild only what changed with a state-aware selection
+
+#### [day3#debrief-3-1] The naive join added 962 rows; today's price list understated every month
+
+*Debrief of Lab 3.1*
+
+| Month | Margin, today's cost | Margin, dated cost |
+| --- | --- | --- |
+| January | 5,698,126.18 | 5,784,120.22 |
+| February | 5,312,248.19 | 5,367,583.00 |
+| March | 6,060,042.17 | 6,090,187.58 |
+
+#### [day3#dbt-models] A dbt model is a SELECT in a file; ref() draws the graph
+
+*Transformations as code*
+
+```sql
+-- file: models/marts/fct_stock_movement.sql
+select m.move_id, m.moved_on, z.zone_sk,
+       m.qty, m.qty * i.unit_value as value
+from {{ ref('stg_movements') }} m
+join {{ ref('stg_items') }} i using (item_code)
+left join {{ ref('dim_zone') }} z
+  on z.item_code = m.item_code
+ and m.moved_on >= z.valid_from
+ and m.moved_on < z.valid_to
+```
+
+- dbt wraps the SELECT in the CREATE statement for you.
+- `ref()` names the model it reads, so dbt knows the order to build in.
+- The project is a folder of files in git: reviewed, versioned, rebuilt.
+
+#### [day3#dbt-tests] Generic tests on columns, singular tests for anything else
+
+*Tests in the build*
+
+```yaml
+# file: models/marts/_marts.yml
+models:
+  - name: fct_stock_movement
+    columns:
+      - name: move_id
+        data_tests: [unique, not_null]
+      - name: zone_sk
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_zone')
+                field: zone_sk
+```
+
+```sql
+-- file: tests/assert_no_units_lost.sql
+-- returns a row only when something is wrong
+select 'units differ'
+from (select sum(qty) q
+      from {{ ref('fct_stock_movement') }}) f,
+     (select sum(qty) q
+      from {{ ref('stg_movements') }}) s
+where f.q <> s.q
+```
+
+#### [day3#docs-lineage] Descriptions live beside the model; lineage comes from ref()
+
+*Documentation from the code*
+
+- `dbt docs generate` writes the manifest (models, tests, descriptions, the graph) and the catalogue (the built columns and types).
+- The lineage of a column on Day 1 was traced by hand; here it is read from the manifest.
+- A description that is not in the repository is not documentation.
+
+#### [day3#environments] One project, two targets: build where it is safe to fail
+
+*Development and production*
+
+```yaml
+# file: profiles.yml
+mart:
+  target: dev
+  outputs:
+    dev:  {type: duckdb, path: "{{ env_var('DD201_DB') }}", schema: dev}
+    prod: {type: duckdb, path: "{{ env_var('DD201_DB') }}", schema: prod}
+```
+
+#### [day3#state-modified] Compare with production's manifest; build only what changed and what depends on it
+
+*State-aware builds*
+
+```bash
+# file: terminal
+dbt build --target prod --select state:modified+ --state prod_manifest/
+```
+
+- `state:modified`: the models whose code or configuration differs from the saved manifest.
+- `+` after it: everything downstream, with their tests.
+
+#### [day3#lab-3-2-brief] The fact, the mart and the tests that keep them honest
+
+*Lab 3.2, the graded lab*
+
+- Staging and dimensions are given; the fact, the mart and their tests are yours.
+- Green in development before production.
+- Graded: your trainer marks the run and asks you to explain one step.
+
+#### [day3#check-dbt] Which test catches this?
+
+*Checkpoint*
+
+**Question:** A change to the stock-movement fact joins the zone table without the date condition. Every move id is still present once per zone version, and no column is NULL.
+
+- A. relationships from zone_sk to dim_zone
+- B. unique on move_id
+- C. not_null on zone_sk
+- D. a test that staging quantities are positive
+
+#### [day3#lab-3-2] Star schema as tested transformations
+
+Lab 3.2 · 45 min
+
+Entry lab, graded: the fact and the monthly mart as dbt models over the supplied staging and dimensions, with tests, built in development and production, and their lineage.
+
+[D3_2.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D3_2.ipynb)
+
+- [ ] Read the staging models and the dimensions (5 min)
+- [ ] Write fct_order_line at the declared grain (12 min)
+- [ ] Write mart_margin_monthly for the finance lead (6 min)
+- [ ] Add column tests and a reconciliation test (9 min)
+- [ ] Build in development, then production, then only what changed (8 min)
+- [ ] Generate documentation and list the fact's lineage (5 min)
+- [ ] ✱ Stretch: Warn when a month's margin moves by more than 5 percent between two builds, and say why a warning and not a failure.
+
+### Session 3: Open contract standards
+
+#### [day3#s3] Open contract standards
+
+*Session 3*
+
+- Write a data contract in the Open Data Contract Standard
+- Record field classification in the contract
+- Compile the contract into checks that stop the build
+
+#### [day3#debrief-3-2] 10,915 lines, every test green, and one model rebuilt for one change
+
+*Debrief of Lab 3.2*
+
+- **10,915** rows in the fact, one per order line
+- **18,269,236.16** margin, all statuses, dated cost
+- **1** model rebuilt by state:modified+
+
+#### [day3#why-contracts] A contract says what a table promises, so a change cannot break a reader by surprise
+
+*An agreement between two teams*
+
+- **The producer.** Builds the table. Wants to change it freely.
+- **The consumer.** Reads the table every month. Needs columns, types and meaning to stay put.
+
+Written in a standard format, the agreement can be checked by a machine in every build, before anything ships.
+
+#### [day3#odcs] The Open Data Contract Standard writes the agreement as YAML
+
+*An open standard*
+
+```yaml
+# file: contracts/stock_on_hand_daily.odcs.yaml · a parallel example
+apiVersion: v3.2.0
+kind: DataContract
+id: warehouse-stock-on-hand-daily
+version: 1.0.0
+status: active
+schema:
+  - name: stock_on_hand_daily
+    properties:
+      - {name: stock_date, logicalType: date, physicalType: DATE,
+         required: true, primaryKey: true, primaryKeyPosition: 1, classification: restricted}
+      - {name: item_code, logicalType: string, physicalType: VARCHAR,
+         required: true, primaryKey: true, primaryKeyPosition: 2, classification: restricted}
+      - {name: units, logicalType: integer, physicalType: INTEGER, required: true, classification: restricted}
+```
+
+#### [day3#schema-keys] Name, type, required, key: each line becomes a check
+
+*What each property promises*
+
+| In the contract | Checked in the build as |
+| --- | --- |
+| name and physicalType | The column exists with that type |
+| required: true | not_null |
+| primaryKey on two properties | The pair is unique |
+| classification | Copied into the documentation for readers and reviewers |
+
+#### [day3#quality-rules] Quality rules: a metric or a query, and a comparison
+
+*Beyond the schema*
+
+```yaml
+# file: the same contract, quality section
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        query: SELECT count(*) FROM ${object} WHERE units < 0
+        mustBe: 0
+```
+
+#### [day3#classification-in-contract] Each property carries its classification
+
+*Day 2's register, carried forward*
+
+The register said how a field must be handled; the contract puts that beside the field, where every reader of the table sees it. A property that names a person cannot slip into a served table without someone writing its classification down.
+
+#### [day3#breaking-or-not] Adding is compatible; renaming, retyping and removing break readers
+
+*Changes*
+
+| Change | Effect on a reader | Contract version |
+| --- | --- | --- |
+| Add a column | None | Minor: 1.0.0 to 1.1.0 |
+| Rename a column | The old name is gone | Major: 2.0.0, both served for a while |
+| Change a type | Comparisons and sums break | Major |
+
+#### [day3#check-contract] What should the build do?
+
+*Checkpoint*
+
+**Question:** The stock-on-hand contract promises `units` as INTEGER. A change makes it DECIMAL(12,3) to allow part-units, and adds a column `unit_of_measure`.
+
+- A. Fail, because a column was added
+- B. Pass, because no column was removed
+- C. Pass, and tell the readers afterwards
+- D. Fail on the type of units, and pass the added column
+
+#### [day3#lab-3-3] Write a contract and break it on purpose
+
+Lab 3.3 · 40 min
+
+Entry lab, graded: turn the finance lead's requirements into an ODCS contract for the monthly margin mart, compile it into tests that run in the build, then apply a seeded breaking change and watch the build fail.
+
+[D3_3.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D3_3.ipynb)
+
+- [ ] Read the finance lead's requirements (4 min)
+- [ ] Write the contract: schema, types, keys and classification (12 min)
+- [ ] Add two quality rules (6 min)
+- [ ] Compile the contract to tests and build green (6 min)
+- [ ] Apply the seeded breaking change and read the failure (8 min)
+- [ ] Write what the producer must do instead (4 min)
+- [ ] ✱ Stretch: Make a compatible change, an added column, and show that the contract still passes.
+
+### Session 4: Verifying agent-written transformations
+
+#### [day3#s4] Verifying agent-written transformations
+
+*Session 4*
+
+- Review a generated model against the grain, the tests and a reconciliation
+- Find a defect that passes the tests and write the missing test
+- Decide to accept, fix or reject, and record why
+
+#### [day3#debrief-3-3] The producer's change failed in the producer's own build
+
+*Debrief of Lab 3.3*
+
+| Promised | Built after the change |
+| --- | --- |
+| month VARCHAR | month DATE |
+| net_revenue DECIMAL(38,2) | missing (renamed to revenue) |
+
+The added column of the compatible change passed the same contract.
+
+#### [day3#agents-write-sql] An agent writes plausible SQL fast; plausible is not the same as right
+
+*Agent-written transformations*
+
+- It optimises for code that runs and tests that pass.
+- It does not know your grain, your history rules or what finance reads.
+- Its summary of its own change is a claim, not evidence.
+
+#### [day3#review-gates] Four gates for any change, whoever wrote it
+
+*The review*
+
+1. **Read** Diff it against the model it replaces, join by join
+2. **Test** Build with every existing test
+3. **Reconcile** Against the reference: rows, keys, sums
+4. **Add a test** For what the others missed
+
+#### [day3#what-tests-miss] Tests check what someone thought of; a defect lives where nobody did
+
+*Blind spots*
+
+| Defect in a stock fact | Caught by |
+| --- | --- |
+| Zone join without a date | unique on move_id |
+| Today's unit value for every movement | A reconciliation of value against the reference |
+| Movement month taken from the correction date | Neither, until someone writes the test |
+
+#### [day3#one-row-per-key] Remove the duplicates first, then compare the sums
+
+*Reconciling a broken model*
+
+A fan-out inflates every sum and hides any second defect inside the same numbers. Compare on one row per key and each difference has one cause.
+
+#### [day3#decide-record] Accept, fix or reject, with the evidence, and keep the new test
+
+*The outcome*
+
+- **Accept.** Every gate passed, and you can say why each change is right.
+- **Fix.** Small defects: fix them, say what you changed, rerun the gates.
+- **Reject.** The change alters what a row means: send it back with the evidence.
+
+#### [day3#check-review] Is the agent's claim enough?
+
+*Checkpoint*
+
+**Question:** An agent rewrote the stock fact and reports: "all 14 tests pass; totals unchanged". You confirm both. The finance team reads the fact by week.
+
+- A. Not yet: reconcile by week and read the diff for date logic
+- B. Accept: the tests and the totals are the evidence
+- C. Reject: agent-written code is not allowed in the fact
+- D. Ask the agent to write more tests and accept if they pass
+
+#### [day3#lab-3-4] Review an agent-written model
+
+Lab 3.4 · 25 min
+
+Addition to the entry's lab lines, AI-tutor: a coding agent proposed a new version of the margin fact; build it against the tests and a reconciliation, find its three defects, write the test that would have caught the hidden one, and decide.
+
+[D3_4.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D3_4.ipynb)
+
+- [ ] Read the agent's model and its claim (4 min)
+- [ ] Build it with the existing tests (5 min)
+- [ ] Reconcile it against the reference fact (6 min)
+- [ ] Write the missing test (6 min)
+- [ ] Write the review decision (4 min)
+- [ ] ✱ Stretch: Ask an assistant to fix the model, then put its fix through the same review.
+
+#### [day3#wrap-up] Three things to keep
+
+*Day 3 · wrap-up*
+
+- **Grain first.** One sentence, one key, and a reconciliation after every join.
+- **Promises in the build.** Tests and a contract that fail before a reader is surprised.
+- **Review by evidence.** Read, test, reconcile, add a test: for agents and colleagues alike.
+
+#### [day3#next] Day 4: Orchestration and table formats
+
+*Next*
+
+The pipeline as assets that recover by re-running, the mart as a Delta table read by a second engine, and one customer erased everywhere.
+
+## Day 4: Orchestration and table formats
+
+A pipeline that recovers by running again, into tables a second engine reads
+
+#### [day4#title] Orchestration and table formats
+
+*SDAIA Academy · Modern Data Engineering*
+
+Day 4: A pipeline that recovers by running again, into tables a second engine reads
+
+AI Engineering Track · 4 teaching days + capstone day · 4 sessions · 4 labs · DEV-DAT-201
+
+#### [day4#agenda] Orchestration and table formats
+
+*Today*
+
+- **Session 1 · Retries, backfills and data-aware scheduling**: Assets with dependencies, partitions you can backfill, and runs triggered by changed inputs
+- **Session 2 · Snapshots, schema evolution, time travel and compaction**: Files plus a transaction log make a table: versions, new columns, reads of the past and fewer small files
+- **Session 3 · Catalogues and multi-engine reads**: One table, several engines: a catalogue names it, the log defines each snapshot, and a failed run is repaired by running again
+- **Session 4 · Erasure through history and snapshots**: A deleted customer must leave the served tables, the history rows and every snapshot kept for time travel
+
+#### [day4#check-review-day3] Which change can ship under contract version 1?
+
+*Review of Day 3*
+
+**Question:** The stock-on-hand contract (1.0.0) promises `stock_date` DATE, `item_code` VARCHAR and `units` INTEGER.
+
+- A. Rename item_code to sku
+- B. Add a column reorder_level
+- C. Make units DECIMAL(12,3)
+- D. Store stock_date as text 'YYYY-MM-DD'
+
+### Session 1: Retries, backfills and data-aware scheduling
+
+#### [day4#s1] Retries, backfills and data-aware scheduling
+
+*Session 1*
+
+- Express a pipeline as assets with dependencies
+- Backfill selected partitions after a late correction
+- Run work when its inputs change, not on a clock alone
+
+#### [day4#why-orchestrate] An orchestrator knows what depends on what, what ran and what failed
+
+*Beyond a timetable*
+
+- **A clock alone.** Runs each script at a time. Does not know that the mart needs the sources first, or that last night's run failed half-way.
+- **An orchestrator.** Runs steps in dependency order, records every run and its outputs, retries, and backfills the parts that need it.
+
+#### [day4#assets] Declare the tables you want; dependencies follow from what each one reads
+
+*Software-defined assets*
+
+```python
+# file: python · the stock pipeline, a parallel example
+import dagster as dg
+
+@dg.asset
+def stock_movements() -> None: ...            # load the warehouse files
+
+@dg.asset(deps=[stock_movements])
+def stock_on_hand_daily() -> None: ...        # rebuild the daily table
+
+dg.materialize([stock_movements, stock_on_hand_daily])
+```
+
+#### [day4#partitions] One asset, one partition per period, each materialised on its own
+
+*Partitions*
+
+```python
+# file: python
+weeks = dg.StaticPartitionsDefinition(["2025-W01", "2025-W02", "2025-W03"])
+
+@dg.asset(partitions_def=weeks)
+def stock_on_hand_weekly(context) -> None:
+    week = context.partition_key      # replace this week only
+    ...
+```
+
+- Partition by the business date, so a late record lands in the period it belongs to.
+- Each partition is replaced as a whole, so re-running one is safe.
+
+#### [day4#retries] A retry is only safe when the step is idempotent
+
+*Retries*
+
+```python
+# file: python
+@dg.asset(retry_policy=dg.RetryPolicy(max_retries=2, delay=30))
+def stock_movements() -> None: ...
+```
+
+- Transient faults (a dropped connection, a busy API) pass on the second try.
+- A step that appends on every attempt turns each retry into duplicates.
+
+#### [day4#backfill] Re-run the partitions whose inputs changed, not the whole history
+
+*Backfills*
+
+1. **Record** a fingerprint of each partition's input at materialisation
+2. **Compare** with the input now
+3. **Backfill** the partitions that differ
+
+#### [day4#data-aware] Run when the inputs change, not only when the clock says
+
+*Data-aware scheduling*
+
+- **Sensors** watch something outside (a new file, a source's watermark) and start a run.
+- **Automation conditions** materialise an asset when its upstream assets were updated.
+- A schedule remains as the safety net: the latest time a run must have happened.
+
+#### [day4#check-backfill] What should the backfill run?
+
+*Checkpoint*
+
+**Question:** The weekly stock asset has partitions W01 to W12. A corrected count for W03 arrived today, in today's file. Fingerprints: W03 differs from its last materialisation, all others match.
+
+- A. All twelve weeks, to be safe
+- B. This week's partition, W12
+- C. W03 and every week after it
+- D. W03 only
+
+#### [day4#lab-4-1] Monthly partitions and a one-month backfill
+
+Lab 4.1 · 30 min
+
+Addition to the entry's lab lines: define the monthly margin as a partitioned asset, materialise the quarter, apply a late correction to January and backfill only the months whose inputs changed.
+
+[D4_1.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D4_1.ipynb)
+
+- [ ] Define the monthly partitioned asset (7 min)
+- [ ] Materialise three months and read their metadata (6 min)
+- [ ] Apply the late correction (4 min)
+- [ ] Find the months whose input fingerprint changed (7 min)
+- [ ] Backfill those months only (6 min)
+- [ ] ✱ Stretch: Add a retry policy with a delay and show its events in the run's log.
+
+### Session 2: Snapshots, schema evolution, time travel and compaction
+
+#### [day4#s2] Snapshots, schema evolution, time travel and compaction
+
+*Session 2*
+
+- Explain how a table format turns files into versioned snapshots
+- Evolve a table's schema without rewriting old files
+- Query an earlier version and compact small files
+
+#### [day4#debrief-4-1] One correction, one month backfilled, two months untouched
+
+*Debrief of Lab 4.1*
+
+| Month | Materialisations | Lines after |
+| --- | --- | --- |
+| 2026-01 | 2 | 3,380 |
+| 2026-02 | 1 | 3,176 |
+| 2026-03 | 1 | 3,746 |
+
+#### [day4#files-not-tables] A folder of files has no versions, no schema and no safe concurrent writes
+
+*The lake's problem*
+
+- A reader during a write sees half the new files.
+- Nobody can say which files made up yesterday's table.
+- A file with an extra column is just another file.
+
+#### [day4#transaction-log] Each commit is a numbered JSON file listing files added and removed
+
+*Delta Lake's transaction log*
+
+```bash
+# file: stock/_delta_log/
+00000000000000000000.json   add part-a.parquet
+00000000000000000001.json   add part-b.parquet
+00000000000000000002.json   remove part-a, part-b
+                            add part-c.parquet
+```
+
+- Version *n* = replay commits 0 to *n*: the files added and not yet removed.
+- A commit appears whole or not at all, so readers never see half a write.
+- The log also holds the schema and per-file statistics.
+
+#### [day4#schema-evolution] The table's schema grows by a commit; old files are never rewritten
+
+*Schema evolution*
+
+A write with a new column is refused unless the writer allows the schema to merge. After that, rows from older files read the new column as NULL, which is true: they never had it.
+
+#### [day4#time-travel] Any version whose files still exist can be read again
+
+*Time travel*
+
+```python
+# file: python · stock table
+from deltalake import DeltaTable
+DeltaTable("lake/stock").version()                       # latest, for example 12
+DeltaTable("lake/stock", version=3).to_pyarrow_table()   # as it was at version 3
+```
+
+#### [day4#compaction] Frequent small writes leave many small files; compaction rewrites them into few
+
+*Small files*
+
+- Each file costs an open and a footer read; thousands of tiny files are slow.
+- Compaction is a commit: new large files added, small ones removed, rows unchanged.
+- The removed files stay on disk for time travel until a vacuum.
+
+#### [day4#vacuum] Vacuum deletes files no longer in the table once they are older than the retention
+
+*Vacuum and retention*
+
+- It frees storage, and ends time travel to the versions that needed those files.
+- A retention period (a week by default) protects readers that are still running.
+- Zero retention needs the safety check switched off, on purpose.
+
+#### [day4#check-delta] Can version 3 still be read?
+
+*Checkpoint*
+
+**Question:** The stock table is at version 12. Version 10 was a compaction. Nobody has vacuumed. An auditor asks for the table as it was at version 3.
+
+- A. Yes: its files are marked removed in the log but are still on disk
+- B. No: compaction deleted the old files
+- C. No: only the latest version is kept
+- D. Only from a backup of the folder
+
+#### [day4#lab-4-2] The mart as a Delta table
+
+Lab 4.2 · 30 min
+
+Addition to the entry's lab lines: write the order-line fact to Delta Lake, add March with a new column, read an earlier version, compact the small files and read the table's history.
+
+[D4_2.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D4_2.ipynb)
+
+- [ ] Write January and February (5 min)
+- [ ] Add March with the new channel column (7 min)
+- [ ] Read version 0 and the latest version (6 min)
+- [ ] Compact and compare file counts (7 min)
+- [ ] Read the history and explain each commit (5 min)
+- [ ] ✱ Stretch: Vacuum a copy with zero retention and show what time travel loses.
+
+### Session 3: Catalogues and multi-engine reads
+
+#### [day4#s3] Catalogues and multi-engine reads
+
+*Session 3*
+
+- Explain what a catalogue adds to a table format
+- Recover a failed run by re-running an idempotent pipeline
+- Read a snapshot from a second engine through the table's log
+
+#### [day4#debrief-4-2] Eleven commits, eleven files compacted to three, version 0 still readable
+
+*Debrief of Lab 4.2*
+
+- Nine weekly appends, one append with a new column, one compaction.
+- January rows in the latest version have no channel: their files never had one.
+- On a vacuumed copy, version 0 could no longer be read.
+
+#### [day4#catalogues] A catalogue gives tables names, owners and permissions across engines
+
+*Catalogues*
+
+| Without a catalogue | With one |
+| --- | --- |
+| Readers need the folder's address | Readers ask for `finance.fct_order_line` |
+| Each engine has its own permissions, or none | One place grants and revokes access |
+| Nobody knows which tables exist | Tables are listed with owners and descriptions |
+
+#### [day4#multi-engine] Any engine that reads the log reads the same snapshot
+
+*One copy, several engines*
+
+1. **Writer** The pipeline commits version *n*
+2. **Log** Lists version *n*'s files
+3. **Readers** SQL engine, data frames, a notebook: the same rows
+
+#### [day4#mid-run-failure] A run that stops half-way leaves some outputs new and some old
+
+*Failure in the middle*
+
+The stock pipeline publishes week by week. A dropped connection after week 2 leaves week 1 new and weeks 2 and 3 from the night before. Readers see a mixture until something repairs it.
+
+#### [day4#recover-by-rerun] When every step is idempotent, recovery is running it again
+
+*Recovery*
+
+- Sources rebuilt from the raw files, models rebuilt by dbt, each partition replaced whole.
+- No cleanup script, no manual delete, no "which rows did the failed run write?"
+- The run history keeps the failure on record beside the success.
+
+#### [day4#prove-identity] Compare fingerprints of the recovered table and a clean run
+
+*Proof, not belief*
+
+```sql
+-- file: sql
+select count(*), sum(units),
+       md5(string_agg(move_id || '|' || units, ',' order by move_id))
+from stock_on_hand_weekly;
+```
+
+#### [day4#retry-or-rerun] A retry absorbs a passing fault inside the run; a re-run repairs after it
+
+*Two tools*
+
+Both rely on the same property. A retry is cheaper and invisible to readers; a re-run is what is left when retries ran out.
+
+#### [day4#lab-4-3-brief] Break the pipeline, recover it, and read the result from a second engine
+
+*Lab 4.3, the graded lab*
+
+- Evidence: the run history, two equal fingerprints, and a run log without any path of your computer.
+- Graded: your trainer marks the run and asks you to explain one step.
+
+#### [day4#check-recovery] What proves the recovery worked?
+
+*Checkpoint*
+
+**Question:** The stock pipeline failed half-way last night and succeeded on a re-run this morning.
+
+- A. The second run's status is SUCCESS
+- B. The row count equals yesterday's
+- C. The table's fingerprint equals a clean run's on the same inputs
+- D. The table's last commit is after the failure
+
+#### [day4#lab-4-3] Orchestrate, fail, retry and read from a second engine
+
+Lab 4.3 · 45 min
+
+Entry lab, graded: run the pipeline as assets, fail it mid-publish, recover by re-running, retry inside one run, and read the Delta snapshot from DuckDB through the log.
+
+[D4_3.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D4_3.ipynb)
+
+- [ ] Run once and take the table's fingerprint (8 min)
+- [ ] Fail it while February is published; read the history (6 min)
+- [ ] Re-run and prove the table equals the clean run (8 min)
+- [ ] Absorb the same failure with a retry policy (5 min)
+- [ ] Replay the Delta log; read a snapshot with DuckDB (14 min)
+- [ ] Write the run log for the assessor (4 min)
+- [ ] ✱ Stretch: Compact the table; the second engine still reads the same figures at both versions.
+
+### Session 4: Erasure through history and snapshots
+
+#### [day4#s4] Erasure through history and snapshots
+
+*Session 4*
+
+- Find every place a customer's data survives: history rows, served tables and snapshots
+- Erase a customer so that time travel cannot bring them back
+- Record the erasure without recording the personal data
+
+#### [day4#debrief-4-3] Failure, re-run, retry: the same 10,915 rows every time
+
+*Debrief of Lab 4.3*
+
+- Runs: success, failure, success, success (the last with a retry inside it).
+- DuckDB read the snapshot from the log, with the same fingerprint as the warehouse.
+
+#### [day4#where-it-survives] History and snapshots keep a person's data in places a DELETE does not reach
+
+*Built to remember*
+
+- Type 2 history rows: every version of the record.
+- Tables rebuilt from those rows: dimensions, facts, marts.
+- Every table version that time travel can still read.
+- The raw files the pipeline rebuilds from.
+
+#### [day4#destruction] Destruction makes data unreadable and irretrievable, or the person unidentifiable
+
+*What the law asks*
+
+- PDPL Article 1 defines destruction in those terms.
+- Article 4 gives the data subject the right to request destruction, in the cases it sets out.
+- Articles 11 and 18 require destruction when the data is no longer needed for its purpose.
+
+> **The company's own procedure.** How a request is carried out in a pipeline is the company's rule, approved by its data protection officer.
+
+#### [day4#delete-then-vacuum] Delete makes a new version without the rows; vacuum removes the old files
+
+*In a table format*
+
+1. **Delete or unlink** New version: the person gone from it
+2. **Time travel** Old versions still return them
+3. **Vacuum** Old files deleted; old versions unreadable
+
+#### [day4#erasure-record] Record the erasure without recording the person
+
+*Proving it was done*
+
+A request reference, the date, who approved and who carried it out, the places processed with row counts, the table versions removed, and what remains to do. No code, no pseudonym, no key.
+
+#### [day4#check-erasure] Is the visitor erased?
+
+*Checkpoint*
+
+**Question:** A visitor asked for destruction. The team deleted their rows from the visits table (a Delta table) and from the visit-count mart. Nothing else was done.
+
+- A. Yes: the latest versions hold no rows of theirs
+- B. No: time travel still returns them until the old files are vacuumed
+- C. No: every visit they made must also be removed from the counts
+- D. Yes, once an erasure record is written
+
+#### [day4#lab-4-4] Erase one customer everywhere
+
+Lab 4.4 · 30 min
+
+Addition to the entry's lab lines: a sole-trader customer asks for destruction of their data; remove them from history rows and served tables, vacuum the Delta table so no snapshot returns them, and write an erasure record that holds no personal data.
+
+[D4_4.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D4_4.ipynb)
+
+- [ ] List every table and snapshot that holds the customer (6 min)
+- [ ] Delete from history rows and served tables (6 min)
+- [ ] Unlink them in the Delta table; time travel still finds them (5 min)
+- [ ] Vacuum and prove no version returns them (8 min)
+- [ ] Write the erasure record (5 min)
+- [ ] ✱ Stretch: Say what happens to the raw extracts, and draft the rule the data protection officer should approve.
+
+#### [day4#debrief-4-4] Gone from every table and version, but not yet from the raw files or the log
+
+*Debrief of Lab 4.4*
+
+- The nightly rebuild from the raw customer file brought the customer back.
+- Two log files still held a version key in their file statistics.
+- Both belong in the procedure the data protection officer approves.
+
+#### [day4#capstone-brief] A new quarter, your own pipeline, re-run by the assessor from a clean checkout
+
+*Capstone*
+
+- Starter data in `labs/capstone/`: a new quarter with its own planted problems.
+- Any AI tool is allowed; you review and defend what it wrote.
+- Submission: a public GitHub repository, one per participant.
+
+- Defence: 5 minutes of talk, 5 of questions, with a live repair of a failure the assessor injects.
+- The rubric is on the course page.
+
+#### [day4#wrap-up] Three things to keep
+
+*Day 4 · wrap-up*
+
+- **Recover by re-running.** Idempotent steps turn failures into re-runs, proved by fingerprints.
+- **Tables, not folders.** A log of commits gives versions, schemas and readers that agree.
+- **History has a cost.** Erasure reaches history, snapshots and raw files, by procedure.
+
+#### [day4#next] Capstone: the margin mart, re-run and defended
+
+*Next*
+
+Build it, run it twice, break it, defend it.
+
+## Capstone: Capstone: the margin mart, re-run and defended
+
+Each defence: five minutes of talk, five of questions with a live repair
+
+#### [capstone#title] Capstone: the margin mart, re-run and defended
+
+*SDAIA Academy · Modern Data Engineering*
+
+Capstone: Each defence: five minutes of talk, five of questions with a live repair
+
+AI Engineering Track · 4 teaching days + capstone day · 5 min talk and demo · 5 min Q&A · DEV-DAT-201
+
+#### [capstone#agenda] How the day runs
+
+*Capstone day*
+
+- **Opening and final preparation**: the rubric, the rules, a rehearsal of the repair
+- **Sixteen defences**: five minutes of talk, five of questions with a live repair
+- **Review and the follow-up task**: what the re-runs showed, then the tracked task
+
+#### [capstone#the-quarter] The second quarter, rebuilt from a clean clone
+
+*What the assessor already ran*
+
+- **1 · One command.** Raw files to the margin mart, twelve rows: three months by four branches.
+- **2 · Run twice.** The second run changes nothing; the run log shows it.
+- **3 · Tests and contract.** The grain tested, every field classified, the contract in the build.
+- **4 · Assets and a table.** A failed run, a clean re-run, a second engine reading the table's log.
+- **5 · The erasure.** Carried through history and snapshots, with a record that names nobody.
+- **6 · The README.** Command, figures, machine, and which code an agent wrote.
+
+#### [capstone#rubric] The rubric
+
+*How the capstone is scored*
+
+| Item | Value |
+| --- | --- |
+| Mart correct from a clean checkout | 25% |
+| Idempotent ingestion, type 2 history | 20% |
+| Tests, lineage, contract enforced | 20% |
+| Recovery and a second engine | 20% |
+| Defence and live repair | 15% |
+
+> **Every figure comes from a run.** Say which command produced it and on which machine.
+
+#### [capstone#rules] Your pipeline, your runs, your explanation
+
+*Three rules for today*
+
+- **AI-full, defended.** Agents may have written any of it. You explain every line the assessor points at.
+- **No secrets in the repository.** The pseudonym key lives outside it. A committed key is a finding, even if deleted later.
+- **Repair, then prove it.** After the repair, show the result equals a clean run: counts and the fingerprint.
+
+#### [capstone#format] Ten minutes for each defence
+
+*Format*
+
+- **1 · The design.** The grain, one history decision, one cost rule. No slides needed.
+- **2 · The evidence.** The run log, the failed run and its re-run, the erasure record.
+- **3 · The repair.** The assessor breaks one thing; you find it, fix it and re-run.
+
+> **Your terminal, your repository.** Have a clean clone open and the one command ready to type.
+
+#### [capstone#running-order] Defences 1 to 8
+
+*Running order*
+
+| # | Participant | Repository |
+| --- | --- | --- |
+| 1 |  |  |
+| 2 |  |  |
+| 3 |  |  |
+| 4 |  |  |
+| 5 |  |  |
+| 6 |  |  |
+| 7 |  |  |
+| 8 |  |  |
+
+#### [capstone#running-order-2] Defences 9 to 16
+
+*Running order*
+
+| # | Participant | Repository |
+| --- | --- | --- |
+| 9 |  |  |
+| 10 |  |  |
+| 11 |  |  |
+| 12 |  |  |
+| 13 |  |  |
+| 14 |  |  |
+| 15 |  |  |
+| 16 |  |  |
+
+#### [capstone#final-prep] Final preparation · 45 minutes
+
+*Before the first defence*
+
+Clone your repository fresh, run the one command, and practise one repair on your own pipeline.
+
+#### [capstone#now-presenting] Talk
+
+*Now defending*
+
+##### Questions and repair
+
+#### [capstone#review] What the re-runs and defences showed
+
+*Trainer review*
+
+- **Strongest patterns.** What several pipelines got right.
+- **Common gaps.** The planted problems most pipelines missed.
+- **One surprise.** A repair or a design nobody expected.
+
+#### [capstone#follow-up] Run it at work, on a quarter of your own
+
+*The tracked follow-up task · four hours*
+
+- **Within four weeks:** run the same pipeline pattern on one source from your own work, synthetic or approved
+- **Hand in:** the run log of two runs, the contract, and one page on what broke
+- **Never:** real personal data in a public repository
+
+#### [capstone#what-next] Keep going
+
+*After the course*
+
+- **Your pipeline stays yours:** keep it re-runnable and add the next test you named today
+- **Log-based capture and streaming:** DEV-DAT-203
+- **Contract versioning and observability:** DEV-DAT-204
+
+#### [capstone#thanks] Thank you
+
+*SDAIA Academy*
+
+Modern Data Engineering

@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="deck" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 3 · Modelling, transformation and contracts · Modern Data Engineering</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="day3.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<div class="deck" data-course="Modern Data Engineering" data-track="ai-engineering" data-day="Day 3">
+<!-- ======================= OPENING (counts to session 1) ======================= -->
+<section class="slide title" id="title" data-auto="title" data-minutes="2" data-label="Welcome" data-n="1">
+  <div class="kicker">SDAIA Academy · Modern Data Engineering</div>
+  <h1>Modelling, transformation and contracts</h1>
+  <p class="lead mt">Day 3: A star schema as tested code, held to a contract</p>
+  <div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>4 sessions · 4 labs</span><span>DEV-DAT-201</span></div>
+  <aside class="notes"><p>Day 3 turns the loaded history into the table finance reads. Two graded labs today (3.2 and 3.3). Open with the legacy report's second fault: costs from today's price list. By the end of Session 1 everyone can say why that is wrong and what the fact's grain is.</p></aside>
+</section>
+
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1" data-label="Agenda" data-n="2">
+  <div class="kicker">Today</div>
+  <h2>Modelling, transformation and contracts</h2>
+  <div class="agenda"><div class="item"><div><b>Session 1 · Grain, facts and dimensions</b><small>One sentence of grain decides every join; a reconciliation catches the join that breaks it</small></div></div><div class="item"><div><b>Session 2 · Tests, environments and state-aware builds</b><small>Models as version-controlled SQL, tests that stop a build, two targets, and rebuilding only what changed</small></div></div><div class="item"><div><b>Session 3 · Open contract standards</b><small>A contract written in an open standard, with classification, compiled into checks the build cannot skip</small></div></div><div class="item"><div><b>Session 4 · Verifying agent-written transformations</b><small>Generated SQL is reviewed like any other: against the grain, the tests and a reconciliation</small></div></div></div>
+</section>
+
+<section class="slide" id="check-review-day2" data-lo="LO3" data-label="Review" data-minutes="3" data-n="3">
+  <div class="kicker">Review of Day 2</div>
+  <h2>Which validity range is right?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3" data-id="check-review-day2-q1">
+    <p class="lead">An item moved from the cold zone to the dry zone on day 40. The storage-zone history is type 2. Which pair of rows records it correctly?</p>
+    <div class="opts">
+      <div class="opt" data-ok data-k="A">Cold valid until day 40, not current; dry valid from day 40, current</div>
+      <div class="opt" data-why="Overwrites history: movements before day 40 now look as if they were in the dry zone" data-k="B">One row, dry, valid from the first day, current</div>
+      <div class="opt" data-why="Leaves two current versions, so every later join to the current zone doubles" data-k="C">Cold valid from the first day, current; dry valid from day 40, current</div>
+      <div class="opt" data-why="Uses the load time, so a late load shifts the change to a day it did not happen" data-k="D">Cold valid until the day the load ran; dry valid from that day</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The old version closes at the change time and the new one opens there; exactly one version is current.</div>
+  </div>
+  <aside class="notes"><p>Answer: the first. The last option is the subtle one from Lab 2.2: the record's own change time, never the load time.</p></aside>
+</section>
+
+<!-- ======================= SESSION 1 ======================= -->
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1" data-n="4">
+  <div class="kicker">Session 1</div>
+  <h1>Grain, facts and dimensions</h1>
+  <ul class="bullets outcomes"><li>Declare the grain of a fact table in one sentence</li><li>Join each fact row to the dimension version valid on its date</li><li>Detect a fan-out join by reconciling counts and sums</li></ul>
+  <div class="sess-no">01</div>
+</section>
+
+<section class="slide" id="grain-first" data-lo="LO4" data-label="Grain" data-minutes="3" data-n="5" data-session="1">
+  <div class="kicker">Before any SQL</div>
+  <h2>Declare the grain: what one row of the fact stands for</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>A grain sentence</h4><p class="small mb0">"One row per stock movement, as last corrected, with the item's storage zone on the day it moved."</p></div>
+    <div class="card c-navy"><h4>Its key</h4><p class="small mb0">The columns whose values identify exactly one row: here <code>move_id</code>. A test will hold you to it.</p></div>
+  </div>
+  <p class="lead mt">Every later question (which join, which date, which version) is answered by the grain sentence.</p>
+  <aside class="notes"><p>Parallel example: the warehouse's stock movements. In Lab 3.1 participants write the grain of the margin fact themselves; do not write it for them here.</p></aside>
+</section>
+
+<section class="slide" id="star-schema" data-lo="LO4" data-label="Star schema" data-minutes="4" data-n="6" data-session="1">
+  <div class="kicker">Facts and dimensions</div>
+  <h2>A fact table of events, surrounded by the things that describe them</h2>
+  <div class="flow">
+    <div class="step c-cyan"><b>dim_item</b>category, unit</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>fct_stock_movement</b>one row per movement: qty, value</div>
+    <div class="arrow">←</div>
+    <div class="step c-teal"><b>dim_zone</b>versions over time</div>
+  </div>
+  <ul class="bullets small mt">
+    <li><b>Facts</b> are events with numbers you add up.</li>
+    <li><b>Dimensions</b> are the things you filter and group by, kept with their history.</li>
+    <li>A dimension date table lets every report use the same months and weekdays.</li>
+  </ul>
+  <aside class="notes"><p>Kimball's star schema is still the default shape for a served layer because finance reads it without help: one join from the fact to each dimension. Sources: dbt documentation, how dimensional models are built with dbt (best-practice guides).</p></aside>
+</section>
+
+<section class="slide" id="version-keys" data-lo="LO4" data-label="Version keys" data-minutes="3" data-n="7" data-session="1">
+  <div class="kicker">Joining to history</div>
+  <h2>A fact row points to the dimension version valid on its own date</h2>
+  <pre class="code s" data-file="sql · stock movements"><code class="language-sql"><span class="hljs-keyword">select</span> m.move_id, m.moved_on, z.zone_sk, m.qty
+<span class="hljs-keyword">from</span> movements m
+<span class="hljs-keyword">left</span> <span class="hljs-keyword">join</span> dim_zone z
+  <span class="hljs-keyword">on</span> z.item_code <span class="hljs-operator">=</span> m.item_code
+ <span class="hljs-keyword">and</span> m.moved_on <span class="hljs-operator">&gt;=</span> z.valid_from <span class="hljs-keyword">and</span> m.moved_on <span class="hljs-operator">&lt;</span> z.valid_to   <span class="hljs-comment">-- one version only</span></code></pre>
+  <ul class="bullets small">
+    <li>The surrogate key (<code>zone_sk</code>) names the version, not the item.</li>
+    <li>Half-open ranges (from inclusive, to exclusive) never match two versions on the change day.</li>
+  </ul>
+  <aside class="notes"><p>The staging models close open versions with 9999-12-31 so the range test needs no special case. Ask: what happens on the change day if both ends are inclusive? Two matches, a fan-out of exactly the lines on that day: hard to spot.</p></aside>
+</section>
+
+<section class="slide" id="fan-out" data-lo="LO4" data-label="Fan-out" data-minutes="4" data-n="8" data-session="1">
+  <div class="kicker">The silent multiplier</div>
+  <h2>A join that matches more than one row multiplies the fact</h2>
+  <table class="t small">
+    <tr><th>move_id</th><th>item</th><th>zone rows matched</th><th class="num">qty counted</th></tr>
+    <tr><td>MV-0101</td><td>IT-0042</td><td>1</td><td class="num">12</td></tr>
+    <tr class="hl"><td>MV-0102</td><td>IT-0077</td><td>2 (item stored in two zones)</td><td class="num">2 × 8</td></tr>
+  </table>
+  <ul class="bullets small mt">
+    <li>No error, no warning: the totals are simply larger.</li>
+    <li>The causes: a key that is not unique on the other side, a missing date condition, two current versions.</li>
+  </ul>
+  <aside class="notes"><p>The legacy margin report had this fault. In Lab 3.1 participants find which join causes it and by how much, with their own reconciliation.</p></aside>
+</section>
+
+<section class="slide" id="reconcile" data-lo="LO4" data-label="Reconcile" data-minutes="3" data-n="9" data-session="1">
+  <div class="kicker">Proving the grain held</div>
+  <h2>Reconcile rows, distinct keys and a sum, before and after every join</h2>
+  <pre class="code s" data-file="sql"><code class="language-sql"><span class="hljs-keyword">select</span> <span class="hljs-built_in">count</span>(<span class="hljs-operator">*</span>), <span class="hljs-built_in">count</span>(<span class="hljs-keyword">distinct</span> move_id), <span class="hljs-built_in">sum</span>(qty) <span class="hljs-keyword">from</span> movements;
+<span class="hljs-keyword">select</span> <span class="hljs-built_in">count</span>(<span class="hljs-operator">*</span>), <span class="hljs-built_in">count</span>(<span class="hljs-keyword">distinct</span> move_id), <span class="hljs-built_in">sum</span>(qty) <span class="hljs-keyword">from</span> fct_stock_movement;
+<span class="hljs-comment">-- all three equal, or a join changed the grain</span></code></pre>
+  <aside class="notes"><p>One number is not enough: a join can drop some rows and double others and keep the count. Three numbers together are very hard to fool. Tomorrow this becomes a dbt test that fails the build.</p></aside>
+</section>
+
+<section class="slide" id="additive" data-lo="LO4" data-label="Measures" data-minutes="3" data-n="10" data-session="1">
+  <div class="kicker">Measures</div>
+  <h2>Store what adds up; compute ratios from the sums</h2>
+  <table class="t small">
+    <tr><th>Measure</th><th>Add across rows?</th><th>So</th></tr>
+    <tr><td>Quantity, value, cost</td><td>Yes</td><td>Store per row</td></tr>
+    <tr><td>Stock on hand</td><td>Across items, not across days</td><td>Take the last day of the period</td></tr>
+    <tr><td>Margin percent</td><td>Never</td><td>sum(margin) / sum(revenue) at the level asked</td></tr>
+  </table>
+  <aside class="notes"><p>Averaging a percentage across branches gives every branch the same weight; finance means the weighted figure. The monthly mart computes margin_pct from its own sums.</p></aside>
+</section>
+
+<section class="slide" id="check-grain" data-lo="LO4" data-minutes="3" data-n="11" data-session="1">
+  <div class="kicker">Checkpoint</div>
+  <h2>What does the reconciliation tell you?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4" data-id="check-grain-q1">
+    <p class="lead">Before the zone join: 60,000 rows, 60,000 distinct move ids, 1.2 million units. After it: 60,410 rows, 60,000 distinct move ids, 1.21 million units.</p>
+    <div class="opts">
+      <div class="opt" data-why="The distinct count is unchanged, so no movement is missing" data-k="A">The join dropped 410 movements</div>
+      <div class="opt" data-why="Copies of the same movement are not new data; the grain was one row per movement" data-k="B">The join added 410 new movements</div>
+      <div class="opt" data-ok data-k="C">Some movements matched two zone rows; the join fanned out</div>
+      <div class="opt" data-why="Rounding never adds rows; the extra rows are duplicates of existing ids" data-k="D">The difference is rounding in the units</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> More rows with the same number of distinct keys means some keys now appear more than once.</div>
+  </div>
+  <aside class="notes"><p>Answer: a fan-out. Ask what they would check next: which items match two zone rows, and on which dates.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-3-1" data-auto="lab" data-lab="3.1" data-minutes="25" data-label="Lab 3.1" data-n="12" data-session="1">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 3.1 · 25 min</div><h2>Declare the grain and catch a fan-out</h2><p class="lead small">Addition to the entry's lab lines: the margin fact's grain, a naive cost join caught by a reconciliation, and the fix: the primary supplier's cost valid on the order date.</p><a class="nb" href="../labs/D3_1.ipynb">D3_1.ipynb</a></div><ul class="checklist"><li>Write the grain and the columns that identify a row <span class="min">4 min</span></li><li>Join lines to every supplier cost and reconcile counts <span class="min">6 min</span></li><li>Fix the join with the primary supplier and the order date <span class="min">9 min</span></li><li>Compare the margin from today's price list with the dated cost <span class="min">6 min</span></li><li class="stretch">✱ Stretch: Find the item that gained a second supplier in March and show what the naive join does to that month.</li></ul></div>
+  <aside class="notes"><p>Short lab. In step 3 the common error is a range that includes both ends, or comparing with the load date. Step 4's discussion: which way did today's price list move each month's margin? Let them read their own numbers.</p></aside>
+</section>
+
+<!-- ======================= SESSION 2 ======================= -->
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1" data-n="13">
+  <div class="kicker">Session 2</div>
+  <h1>Tests, environments and state-aware builds</h1>
+  <ul class="bullets outcomes"><li>Build models as version-controlled SQL with tests and documentation</li><li>Run one project against a development and a production target</li><li>Rebuild only what changed with a state-aware selection</li></ul>
+  <div class="sess-no">02</div>
+</section>
+
+<section class="slide" id="debrief-3-1" data-lo="LO4" data-label="Debrief 3.1" data-minutes="2" data-n="14" data-session="2">
+  <div class="kicker">Debrief of Lab 3.1</div>
+  <h2>The naive join added 962 rows; today's price list understated every month</h2>
+  <table class="t small">
+    <tr><th>Month</th><th class="num">Margin, today's cost</th><th class="num">Margin, dated cost</th></tr>
+    <tr><td>January</td><td class="num">5,698,126.18</td><td class="num">5,784,120.22</td></tr>
+    <tr><td>February</td><td class="num">5,312,248.19</td><td class="num">5,367,583.00</td></tr>
+    <tr><td>March</td><td class="num">6,060,042.17</td><td class="num">6,090,187.58</td></tr>
+  </table>
+  <aside class="notes"><p>From the Lab 3.1 solution run: 10,303 completed lines became 11,265 rows in the naive join. Costs rose over the quarter, so today's costs make older months look worse; the gap shrinks towards March.</p></aside>
+</section>
+
+<section class="slide" id="dbt-models" data-lo="LO4" data-label="Models" data-minutes="4" data-n="15" data-session="2">
+  <div class="kicker">Transformations as code</div>
+  <h2>A dbt model is a SELECT in a file; ref() draws the graph</h2>
+  <div class="cols cols-2">
+    <pre class="code s" data-file="models/marts/fct_stock_movement.sql"><code class="language-sql"><span class="hljs-keyword">select</span> m.move_id, m.moved_on, z.zone_sk,
+       m.qty, m.qty <span class="hljs-operator">*</span> i.unit_value <span class="hljs-keyword">as</span> <span class="hljs-keyword">value</span>
+<span class="hljs-keyword">from</span> {{ <span class="hljs-keyword">ref</span>(<span class="hljs-string">&#x27;stg_movements&#x27;</span>) }} m
+<span class="hljs-keyword">join</span> {{ <span class="hljs-keyword">ref</span>(<span class="hljs-string">&#x27;stg_items&#x27;</span>) }} i <span class="hljs-keyword">using</span> (item_code)
+<span class="hljs-keyword">left</span> <span class="hljs-keyword">join</span> {{ <span class="hljs-keyword">ref</span>(<span class="hljs-string">&#x27;dim_zone&#x27;</span>) }} z
+  <span class="hljs-keyword">on</span> z.item_code <span class="hljs-operator">=</span> m.item_code
+ <span class="hljs-keyword">and</span> m.moved_on <span class="hljs-operator">&gt;=</span> z.valid_from
+ <span class="hljs-keyword">and</span> m.moved_on <span class="hljs-operator">&lt;</span> z.valid_to</code></pre>
+    <ul class="bullets small">
+      <li>dbt wraps the SELECT in the CREATE statement for you.</li>
+      <li><code>ref()</code> names the model it reads, so dbt knows the order to build in.</li>
+      <li>The project is a folder of files in git: reviewed, versioned, rebuilt.</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>dbt-core with the DuckDB adapter runs inside the notebook in the labs. Staging models are views, marts are tables: set once in dbt_project.yml. Sources: dbt documentation, models and ref.</p></aside>
+</section>
+
+<section class="slide" id="dbt-tests" data-lo="LO4" data-label="Tests" data-minutes="4" data-n="16" data-session="2">
+  <div class="kicker">Tests in the build</div>
+  <h2>Generic tests on columns, singular tests for anything else</h2>
+  <div class="cols cols-2">
+    <pre class="code s" data-file="models/marts/_marts.yml"><code class="language-yaml"><span class="hljs-attr">models:</span>
+  <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">fct_stock_movement</span>
+    <span class="hljs-attr">columns:</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">move_id</span>
+        <span class="hljs-attr">data_tests:</span> [<span class="hljs-string">unique</span>, <span class="hljs-string">not_null</span>]
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">zone_sk</span>
+        <span class="hljs-attr">data_tests:</span>
+          <span class="hljs-bullet">-</span> <span class="hljs-attr">relationships:</span>
+              <span class="hljs-attr">arguments:</span>
+                <span class="hljs-attr">to:</span> <span class="hljs-string">ref(&#x27;dim_zone&#x27;)</span>
+                <span class="hljs-attr">field:</span> <span class="hljs-string">zone_sk</span></code></pre>
+    <pre class="code s" data-file="tests/assert_no_units_lost.sql"><code class="language-sql"><span class="hljs-comment">-- returns a row only when something is wrong</span>
+<span class="hljs-keyword">select</span> <span class="hljs-string">&#x27;units differ&#x27;</span>
+<span class="hljs-keyword">from</span> (<span class="hljs-keyword">select</span> <span class="hljs-built_in">sum</span>(qty) q
+      <span class="hljs-keyword">from</span> {{ <span class="hljs-keyword">ref</span>(<span class="hljs-string">&#x27;fct_stock_movement&#x27;</span>) }}) f,
+     (<span class="hljs-keyword">select</span> <span class="hljs-built_in">sum</span>(qty) q
+      <span class="hljs-keyword">from</span> {{ <span class="hljs-keyword">ref</span>(<span class="hljs-string">&#x27;stg_movements&#x27;</span>) }}) s
+<span class="hljs-keyword">where</span> f.q <span class="hljs-operator">&lt;&gt;</span> s.q</code></pre>
+  </div>
+  <aside class="notes"><p>A test is a query that returns the rows that break a rule: zero rows is a pass. In the dbt version used here, a generic test's parameters go under "arguments:". <code>dbt build</code> runs each model and then its tests, and skips everything downstream of a failure.</p></aside>
+</section>
+
+<section class="slide" id="docs-lineage" data-lo="LO4" data-label="Docs and lineage" data-minutes="3" data-n="17" data-session="2">
+  <div class="kicker">Documentation from the code</div>
+  <h2>Descriptions live beside the model; lineage comes from ref()</h2>
+  <ul class="bullets">
+    <li><code>dbt docs generate</code> writes the manifest (models, tests, descriptions, the graph) and the catalogue (the built columns and types).</li>
+    <li>The lineage of a column on Day 1 was traced by hand; here it is read from the manifest.</li>
+    <li>A description that is not in the repository is not documentation.</li>
+  </ul>
+  <aside class="notes"><p>In the lab participants walk the manifest's parent_map upwards from the fact to the sources. The same files feed catalogue tools; lineage events across tools are DEV-DAT-204's subject.</p></aside>
+</section>
+
+<section class="slide" id="environments" data-lo="LO4" data-label="Environments" data-minutes="3" data-n="18" data-session="2">
+  <div class="kicker">Development and production</div>
+  <h2>One project, two targets: build where it is safe to fail</h2>
+  <pre class="code s" data-file="profiles.yml"><code class="language-yaml"><span class="hljs-attr">mart:</span>
+  <span class="hljs-attr">target:</span> <span class="hljs-string">dev</span>
+  <span class="hljs-attr">outputs:</span>
+    <span class="hljs-attr">dev:</span>  {<span class="hljs-attr">type:</span> <span class="hljs-string">duckdb</span>, <span class="hljs-attr">path:</span> <span class="hljs-string">&quot;<span class="hljs-template-variable">{{ env_var(&#x27;DD201_DB&#x27;) }}</span>&quot;</span>, <span class="hljs-attr">schema:</span> <span class="hljs-string">dev</span>}
+    <span class="hljs-attr">prod:</span> {<span class="hljs-attr">type:</span> <span class="hljs-string">duckdb</span>, <span class="hljs-attr">path:</span> <span class="hljs-string">&quot;<span class="hljs-template-variable">{{ env_var(&#x27;DD201_DB&#x27;) }}</span>&quot;</span>, <span class="hljs-attr">schema:</span> <span class="hljs-string">prod</span>}</code></pre>
+  <aside class="notes"><p>No path is written into the profile: it comes from the environment, so the repository carries nothing of one machine. In real deployments dev and prod are separate databases with separate permissions; here they are schemas in one file.</p></aside>
+</section>
+
+<section class="slide" id="state-modified" data-lo="LO4" data-label="State" data-minutes="3" data-n="19" data-session="2">
+  <div class="kicker">State-aware builds</div>
+  <h2>Compare with production's manifest; build only what changed and what depends on it</h2>
+  <pre class="code s" data-file="terminal"><code class="language-bash">dbt build --target prod --<span class="hljs-keyword">select</span> state:modified+ --state prod_manifest/</code></pre>
+  <ul class="bullets small">
+    <li><code>state:modified</code>: the models whose code or configuration differs from the saved manifest.</li>
+    <li><code>+</code> after it: everything downstream, with their tests.</li>
+  </ul>
+  <aside class="notes"><p>On a large project this turns an hour's rebuild into minutes, and makes a change's blast radius visible before it ships. Sources: dbt documentation, node selection syntax and state.</p></aside>
+</section>
+
+<section class="slide" id="lab-3-2-brief" data-lo="LO4" data-label="Graded lab" data-minutes="2" data-n="20" data-session="2">
+  <div class="kicker">Lab 3.2, the graded lab</div>
+  <h2>The fact, the mart and the tests that keep them honest</h2>
+  <ul class="bullets">
+    <li>Staging and dimensions are given; the fact, the mart and their tests are yours.</li>
+    <li>Green in development before production.</li>
+    <li>Graded: your trainer marks the run and asks you to explain one step.</li>
+  </ul>
+  <aside class="notes"><p>Graded: mark the run in class and ask each participant to explain one step of their own code. No variant sheet is written yet (see the README, Assessment). dbt prints only failures in the notebook; the full log stays off to avoid file locks on Windows.</p></aside>
+</section>
+
+<section class="slide" id="check-dbt" data-lo="LO4" data-minutes="3" data-n="21" data-session="2">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which test catches this?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4" data-id="check-dbt-q1">
+    <p class="lead">A change to the stock-movement fact joins the zone table without the date condition. Every move id is still present once per zone version, and no column is NULL.</p>
+    <div class="opts">
+      <div class="opt" data-why="Every zone_sk the join returns exists in dim_zone, so this test passes" data-k="A">relationships from zone_sk to dim_zone</div>
+      <div class="opt" data-ok data-k="B">unique on move_id</div>
+      <div class="opt" data-why="The join returns a zone for every row, so nothing is NULL" data-k="C">not_null on zone_sk</div>
+      <div class="opt" data-why="The units in the source are unchanged; only the fact's copy of them grows, and this test reads only the source" data-k="D">a test that staging quantities are positive</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Without the date condition a movement matches every version of its item's zone, so its id appears more than once.</div>
+  </div>
+  <aside class="notes"><p>Answer: unique on the grain. A reconciliation of sums would catch it too.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-3-2" data-auto="lab" data-lab="3.2" data-minutes="45" data-label="Lab 3.2" data-n="22" data-session="2">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 3.2 · 45 min</div><h2>Star schema as tested transformations</h2><p class="lead small">Entry lab, graded: the fact and the monthly mart as dbt models over the supplied staging and dimensions, with tests, built in development and production, and their lineage.</p><a class="nb" href="../labs/D3_2.ipynb">D3_2.ipynb</a></div><ul class="checklist"><li>Read the staging models and the dimensions <span class="min">5 min</span></li><li>Write fct_order_line at the declared grain <span class="min">12 min</span></li><li>Write mart_margin_monthly for the finance lead <span class="min">6 min</span></li><li>Add column tests and a reconciliation test <span class="min">9 min</span></li><li>Build in development, then production, then only what changed <span class="min">8 min</span></li><li>Generate documentation and list the fact's lineage <span class="min">5 min</span></li><li class="stretch">✱ Stretch: Warn when a month's margin moves by more than 5 percent between two builds, and say why a warning and not a failure.</li></ul></div>
+  <aside class="notes"><p>Graded. The fact is the heavy step: watch for joins to dimensions without the date range, and for cost and margin left as floating point. Step 5: the state comparison needs production's manifest copied before the change. Anyone whose build does not go green by minute 30 continues with the reference models that the safety net copies; they keep the marks of the steps they finished.</p></aside>
+</section>
+
+<!-- ======================= SESSION 3 ======================= -->
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1" data-n="23">
+  <div class="kicker">Session 3</div>
+  <h1>Open contract standards</h1>
+  <ul class="bullets outcomes"><li>Write a data contract in the Open Data Contract Standard</li><li>Record field classification in the contract</li><li>Compile the contract into checks that stop the build</li></ul>
+  <div class="sess-no">03</div>
+</section>
+
+<section class="slide" id="debrief-3-2" data-lo="LO4" data-label="Debrief 3.2" data-minutes="3" data-n="24" data-session="3">
+  <div class="kicker">Debrief of Lab 3.2</div>
+  <h2>10,915 lines, every test green, and one model rebuilt for one change</h2>
+  <div class="cols cols-3">
+    <div class="stat"><div class="big">10,915</div><div class="lbl">rows in the fact, one per order line</div></div>
+    <div class="stat"><div class="big">18,269,236.16</div><div class="lbl">margin, all statuses, dated cost</div></div>
+    <div class="stat"><div class="big">1</div><div class="lbl">model rebuilt by state:modified+</div></div>
+  </div>
+  <aside class="notes"><p>From the Lab 3.2 solution run. The fact's lineage reaches six source tables. Ask who found a failing test on their first build and what it was: usually the reconciliation, after a fan-out on the customer join.</p></aside>
+</section>
+
+<section class="slide" id="why-contracts" data-lo="LO5" data-label="Why contracts" data-minutes="3" data-n="25" data-session="3">
+  <div class="kicker">An agreement between two teams</div>
+  <h2>A contract says what a table promises, so a change cannot break a reader by surprise</h2>
+  <div class="cols cols-2">
+    <div class="card c-navy"><h4>The producer</h4><p class="small mb0">Builds the table. Wants to change it freely.</p></div>
+    <div class="card c-teal"><h4>The consumer</h4><p class="small mb0">Reads the table every month. Needs columns, types and meaning to stay put.</p></div>
+  </div>
+  <p class="lead mt">Written in a standard format, the agreement can be checked by a machine in every build, before anything ships.</p>
+  <aside class="notes"><p>Here the producer is the data engineer and the consumer is the finance lead. The same applies between the procurement system and the pipeline: Day 2's drift policy was an informal contract.</p></aside>
+</section>
+
+<section class="slide" id="odcs" data-lo="LO5" data-label="ODCS" data-minutes="4" data-n="26" data-session="3">
+  <div class="kicker">An open standard</div>
+  <h2>The Open Data Contract Standard writes the agreement as YAML</h2>
+  <pre class="code s" data-file="contracts/stock_on_hand_daily.odcs.yaml · a parallel example"><code class="language-yaml"><span class="hljs-attr">apiVersion:</span> <span class="hljs-string">v3.2.0</span>
+<span class="hljs-attr">kind:</span> <span class="hljs-string">DataContract</span>
+<span class="hljs-attr">id:</span> <span class="hljs-string">warehouse-stock-on-hand-daily</span>
+<span class="hljs-attr">version:</span> <span class="hljs-number">1.0</span><span class="hljs-number">.0</span>
+<span class="hljs-attr">status:</span> <span class="hljs-string">active</span>
+<span class="hljs-attr">schema:</span>
+  <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">stock_on_hand_daily</span>
+    <span class="hljs-attr">properties:</span>
+      <span class="hljs-bullet">-</span> {<span class="hljs-attr">name:</span> <span class="hljs-string">stock_date</span>, <span class="hljs-attr">logicalType:</span> <span class="hljs-string">date</span>, <span class="hljs-attr">physicalType:</span> <span class="hljs-string">DATE</span>,
+         <span class="hljs-attr">required:</span> <span class="hljs-literal">true</span>, <span class="hljs-attr">primaryKey:</span> <span class="hljs-literal">true</span>, <span class="hljs-attr">primaryKeyPosition:</span> <span class="hljs-number">1</span>, <span class="hljs-attr">classification:</span> <span class="hljs-string">restricted</span>}
+      <span class="hljs-bullet">-</span> {<span class="hljs-attr">name:</span> <span class="hljs-string">item_code</span>, <span class="hljs-attr">logicalType:</span> <span class="hljs-string">string</span>, <span class="hljs-attr">physicalType:</span> <span class="hljs-string">VARCHAR</span>,
+         <span class="hljs-attr">required:</span> <span class="hljs-literal">true</span>, <span class="hljs-attr">primaryKey:</span> <span class="hljs-literal">true</span>, <span class="hljs-attr">primaryKeyPosition:</span> <span class="hljs-number">2</span>, <span class="hljs-attr">classification:</span> <span class="hljs-string">restricted</span>}
+      <span class="hljs-bullet">-</span> {<span class="hljs-attr">name:</span> <span class="hljs-string">units</span>, <span class="hljs-attr">logicalType:</span> <span class="hljs-string">integer</span>, <span class="hljs-attr">physicalType:</span> <span class="hljs-string">INTEGER</span>, <span class="hljs-attr">required:</span> <span class="hljs-literal">true</span>, <span class="hljs-attr">classification:</span> <span class="hljs-string">restricted</span>}</code></pre>
+  <aside class="notes"><p>ODCS is maintained by the Bitol project under the LF AI &amp; Data Foundation, Apache 2.0. Version 3.2.0 is used here. logicalType is the meaning (string, date, number, integer, ...); physicalType is the engine's type. Sources: ODCS v3.2.0 on GitHub.</p></aside>
+</section>
+
+<section class="slide" id="schema-keys" data-lo="LO5" data-label="Schema and keys" data-minutes="3" data-n="27" data-session="3">
+  <div class="kicker">What each property promises</div>
+  <h2>Name, type, required, key: each line becomes a check</h2>
+  <table class="t small">
+    <tr><th>In the contract</th><th>Checked in the build as</th></tr>
+    <tr><td>name and physicalType</td><td>The column exists with that type</td></tr>
+    <tr><td>required: true</td><td>not_null</td></tr>
+    <tr><td>primaryKey on two properties</td><td>The pair is unique</td></tr>
+    <tr><td>classification</td><td>Copied into the documentation for readers and reviewers</td></tr>
+  </table>
+  <aside class="notes"><p>The compiler in the labs (labs/contract.py) is the course's own small tool; real projects use the standard's own tooling or a data-contract CLI. The mapping is the point, not the tool.</p></aside>
+</section>
+
+<section class="slide" id="quality-rules" data-lo="LO5" data-label="Quality rules" data-minutes="3" data-n="28" data-session="3">
+  <div class="kicker">Beyond the schema</div>
+  <h2>Quality rules: a metric or a query, and a comparison</h2>
+  <pre class="code s" data-file="the same contract, quality section"><code class="language-yaml">    <span class="hljs-attr">quality:</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">type:</span> <span class="hljs-string">library</span>
+        <span class="hljs-attr">metric:</span> <span class="hljs-string">rowCount</span>
+        <span class="hljs-attr">mustBeGreaterThan:</span> <span class="hljs-number">0</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">type:</span> <span class="hljs-string">sql</span>
+        <span class="hljs-attr">query:</span> <span class="hljs-string">SELECT</span> <span class="hljs-string">count(*)</span> <span class="hljs-string">FROM</span> <span class="hljs-string">${object}</span> <span class="hljs-string">WHERE</span> <span class="hljs-string">units</span> <span class="hljs-string">&lt;</span> <span class="hljs-number">0</span>
+        <span class="hljs-attr">mustBe:</span> <span class="hljs-number">0</span></code></pre>
+  <aside class="notes"><p>Other comparisons: mustNotBe, mustBeGreaterOrEqualTo, mustBeLessThan, mustBeLessOrEqualTo, mustBeBetween. Library metrics include nullValues, missingValues, invalidValues, duplicateValues and rowCount. Severity levels, service levels and alerting are DEV-DAT-204.</p></aside>
+</section>
+
+<section class="slide" id="classification-in-contract" data-lo="LO5" data-label="Classification" data-minutes="2" data-n="29" data-session="3">
+  <div class="kicker">Day 2's register, carried forward</div>
+  <h2>Each property carries its classification</h2>
+  <p class="lead">The register said how a field must be handled; the contract puts that beside the field, where every reader of the table sees it. A property that names a person cannot slip into a served table without someone writing its classification down.</p>
+  <aside class="notes"><p>The capstone contract adds the customer dimension, where the pseudonymised key is personal data under the course's register.</p></aside>
+</section>
+
+<section class="slide" id="breaking-or-not" data-lo="LO5" data-label="Breaking changes" data-minutes="3" data-n="30" data-session="3">
+  <div class="kicker">Changes</div>
+  <h2>Adding is compatible; renaming, retyping and removing break readers</h2>
+  <table class="t small">
+    <tr><th>Change</th><th>Effect on a reader</th><th>Contract version</th></tr>
+    <tr><td>Add a column</td><td>None</td><td>Minor: 1.0.0 to 1.1.0</td></tr>
+    <tr><td>Rename a column</td><td>The old name is gone</td><td>Major: 2.0.0, both served for a while</td></tr>
+    <tr><td>Change a type</td><td>Comparisons and sums break</td><td>Major</td></tr>
+  </table>
+  <aside class="notes"><p>Versioning and deprecation policies are covered properly in DEV-DAT-204; here the rule of thumb is enough to read a failing build. Do not say what the producer's change in Lab 3.3 is.</p></aside>
+</section>
+
+<section class="slide" id="check-contract" data-lo="LO5" data-minutes="3" data-n="31" data-session="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What should the build do?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5" data-id="check-contract-q1">
+    <p class="lead">The stock-on-hand contract promises <code>units</code> as INTEGER. A change makes it DECIMAL(12,3) to allow part-units, and adds a column <code>unit_of_measure</code>.</p>
+    <div class="opts">
+      <div class="opt" data-why="The added column is compatible; it is not why the build should stop" data-k="A">Fail, because a column was added</div>
+      <div class="opt" data-why="A type change breaks readers who compare or sum the column as an integer" data-k="B">Pass, because no column was removed</div>
+      <div class="opt" data-why="The contract exists to stop exactly this before it ships, not after" data-k="C">Pass, and tell the readers afterwards</div>
+      <div class="opt" data-ok data-k="D">Fail on the type of units, and pass the added column</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> A changed type breaks the promise; an added column breaks nothing. The producer needs a new major version for the first.</div>
+  </div>
+  <aside class="notes"><p>Answer: fail on the type only.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-3-3" data-auto="lab" data-lab="3.3" data-minutes="40" data-label="Lab 3.3" data-n="32" data-session="3">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 3.3 · 40 min</div><h2>Write a contract and break it on purpose</h2><p class="lead small">Entry lab, graded: turn the finance lead's requirements into an ODCS contract for the monthly margin mart, compile it into tests that run in the build, then apply a seeded breaking change and watch the build fail.</p><a class="nb" href="../labs/D3_3.ipynb">D3_3.ipynb</a></div><ul class="checklist"><li>Read the finance lead's requirements <span class="min">4 min</span></li><li>Write the contract: schema, types, keys and classification <span class="min">12 min</span></li><li>Add two quality rules <span class="min">6 min</span></li><li>Compile the contract to tests and build green <span class="min">6 min</span></li><li>Apply the seeded breaking change and read the failure <span class="min">8 min</span></li><li>Write what the producer must do instead <span class="min">4 min</span></li><li class="stretch">✱ Stretch: Make a compatible change, an added column, and show that the contract still passes.</li></ul></div>
+  <aside class="notes"><p>Graded. The physical types are printed in the first cell: participants copy them, they do not guess. In step 5 make sure they read which test failed and what it printed, not only that the build failed. No variant sheet is written yet (see the README, Assessment): mark the run in class and ask each participant to explain one step of their own code.</p></aside>
+</section>
+
+<!-- ======================= SESSION 4 ======================= -->
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1" data-n="33">
+  <div class="kicker">Session 4</div>
+  <h1>Verifying agent-written transformations</h1>
+  <ul class="bullets outcomes"><li>Review a generated model against the grain, the tests and a reconciliation</li><li>Find a defect that passes the tests and write the missing test</li><li>Decide to accept, fix or reject, and record why</li></ul>
+  <div class="sess-no">04</div>
+</section>
+
+<section class="slide" id="debrief-3-3" data-lo="LO5" data-label="Debrief 3.3" data-minutes="3" data-n="34" data-session="4">
+  <div class="kicker">Debrief of Lab 3.3</div>
+  <h2>The producer's change failed in the producer's own build</h2>
+  <table class="t small">
+    <tr><th>Promised</th><th>Built after the change</th></tr>
+    <tr><td>month VARCHAR</td><td>month DATE</td></tr>
+    <tr><td>net_revenue DECIMAL(38,2)</td><td>missing (renamed to revenue)</td></tr>
+  </table>
+  <p class="small mt">The added column of the compatible change passed the same contract.</p>
+  <aside class="notes"><p>From the Lab 3.3 solution run: the schema test failed with two rows, and the rules that read net_revenue stopped with errors. Ask for one participant's reply to the producer.</p></aside>
+</section>
+
+<section class="slide" id="agents-write-sql" data-lo="LO4" data-label="Agent-written SQL" data-minutes="3" data-n="35" data-session="4">
+  <div class="kicker">Agent-written transformations</div>
+  <h2>An agent writes plausible SQL fast; plausible is not the same as right</h2>
+  <ul class="bullets">
+    <li>It optimises for code that runs and tests that pass.</li>
+    <li>It does not know your grain, your history rules or what finance reads.</li>
+    <li>Its summary of its own change is a claim, not evidence.</li>
+  </ul>
+  <aside class="notes"><p>The capstone allows any AI tool and asks the participant to defend agent-written code. This session is the method for that.</p></aside>
+</section>
+
+<section class="slide" id="review-gates" data-lo="LO4" data-label="Review gates" data-minutes="4" data-n="36" data-session="4">
+  <div class="kicker">The review</div>
+  <h2>Four gates for any change, whoever wrote it</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Read</b>Diff it against the model it replaces, join by join</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Test</b>Build with every existing test</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Reconcile</b>Against the reference: rows, keys, sums</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>Add a test</b>For what the others missed</div>
+  </div>
+  <aside class="notes"><p>Reading comes first because it tells you which reconciliations to run. Each gate catches a different kind of defect; Lab 3.4 has one of each.</p></aside>
+</section>
+
+<section class="slide" id="what-tests-miss" data-lo="LO4" data-label="What tests miss" data-minutes="3" data-n="37" data-session="4">
+  <div class="kicker">Blind spots</div>
+  <h2>Tests check what someone thought of; a defect lives where nobody did</h2>
+  <table class="t small">
+    <tr><th>Defect in a stock fact</th><th>Caught by</th></tr>
+    <tr><td>Zone join without a date</td><td>unique on move_id</td></tr>
+    <tr><td>Today's unit value for every movement</td><td>A reconciliation of value against the reference</td></tr>
+    <tr><td>Movement month taken from the correction date</td><td>Neither, until someone writes the test</td></tr>
+  </table>
+  <aside class="notes"><p>The examples are the stock-movement fact, not the lab's model. Ask which of the three they would have found by reading alone.</p></aside>
+</section>
+
+<section class="slide" id="one-row-per-key" data-lo="LO4" data-label="Isolate" data-minutes="2" data-n="38" data-session="4">
+  <div class="kicker">Reconciling a broken model</div>
+  <h2>Remove the duplicates first, then compare the sums</h2>
+  <p class="lead">A fan-out inflates every sum and hides any second defect inside the same numbers. Compare on one row per key and each difference has one cause.</p>
+  <aside class="notes"><p>QUALIFY row_number() over (partition by key) = 1 is the shortest way in DuckDB.</p></aside>
+</section>
+
+<section class="slide" id="decide-record" data-lo="LO4" data-label="Decision" data-minutes="3" data-n="39" data-session="4">
+  <div class="kicker">The outcome</div>
+  <h2>Accept, fix or reject, with the evidence, and keep the new test</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Accept</h4><p class="small mb0">Every gate passed, and you can say why each change is right.</p></div>
+    <div class="card c-cyan"><h4>Fix</h4><p class="small mb0">Small defects: fix them, say what you changed, rerun the gates.</p></div>
+    <div class="card c-coral"><h4>Reject</h4><p class="small mb0">The change alters what a row means: send it back with the evidence.</p></div>
+  </div>
+  <aside class="notes"><p>Whatever the outcome, the test written in the fourth gate stays in the project; the defect cannot return unnoticed.</p></aside>
+</section>
+
+<section class="slide" id="check-review" data-lo="LO4" data-minutes="3" data-n="40" data-session="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Is the agent's claim enough?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4" data-id="check-review-q1">
+    <p class="lead">An agent rewrote the stock fact and reports: "all 14 tests pass; totals unchanged". You confirm both. The finance team reads the fact by week.</p>
+    <div class="opts">
+      <div class="opt" data-ok data-k="A">Not yet: reconcile by week and read the diff for date logic</div>
+      <div class="opt" data-why="Passing tests only covers what the tests check; weekly figures are not among them" data-k="B">Accept: the tests and the totals are the evidence</div>
+      <div class="opt" data-why="Rejecting without evidence teaches nothing and may throw away a good change" data-k="C">Reject: agent-written code is not allowed in the fact</div>
+      <div class="opt" data-why="More tests of the same kind check the same things again" data-k="D">Ask the agent to write more tests and accept if they pass</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Totals can stay right while rows move between weeks; check at the level the reader uses.</div>
+  </div>
+  <aside class="notes"><p>Answer: reconcile at the reader's level. Do not connect it to the lab's defects aloud.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-3-4" data-auto="lab" data-lab="3.4" data-minutes="25" data-label="Lab 3.4" data-n="41" data-session="4">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 3.4 · 25 min</div><h2>Review an agent-written model</h2><p class="lead small">Addition to the entry's lab lines, AI-tutor: a coding agent proposed a new version of the margin fact; build it against the tests and a reconciliation, find its three defects, write the test that would have caught the hidden one, and decide.</p><a class="nb" href="../labs/D3_4.ipynb">D3_4.ipynb</a></div><ul class="checklist"><li>Read the agent's model and its claim <span class="min">4 min</span></li><li>Build it with the existing tests <span class="min">5 min</span></li><li>Reconcile it against the reference fact <span class="min">6 min</span></li><li>Write the missing test <span class="min">6 min</span></li><li>Write the review decision <span class="min">4 min</span></li><li class="stretch">✱ Stretch: Ask an assistant to fix the model, then put its fix through the same review.</li></ul></div>
+  <aside class="notes"><p>Let them find the defects. If someone is stuck after step 3, ask: which column does finance group by, and where does the agent's model take it from? The stretch uses an assistant: the same gates apply to its fix.</p></aside>
+</section>
+
+<section class="slide" id="wrap-up" data-minutes="2" data-n="42" data-session="4">
+  <div class="kicker">Day 3 · wrap-up</div>
+  <h2>Three things to keep</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Grain first</h4><p class="small mb0">One sentence, one key, and a reconciliation after every join.</p></div>
+    <div class="card c-coral"><h4>Promises in the build</h4><p class="small mb0">Tests and a contract that fail before a reader is surprised.</p></div>
+    <div class="card c-purple"><h4>Review by evidence</h4><p class="small mb0">Read, test, reconcile, add a test: for agents and colleagues alike.</p></div>
+  </div>
+  <aside class="notes"><p>Ask each participant what test they would add to their own Lab 3.2 project after today.</p></aside>
+</section>
+
+<section class="slide dark" id="next" data-label="Next" data-minutes="1" data-n="43" data-session="4">
+  <div class="kicker">Next</div>
+  <h2>Day 4: Orchestration and table formats</h2>
+  <p class="lead">The pipeline as assets that recover by re-running, the mart as a Delta table read by a second engine, and one customer erased everywhere.</p>
+  <aside class="notes"><p>Guided self-study after Day 3 (60 minutes): finish Lab 3.4 and write the review decision; read the Delta Lake protocol's overview of the transaction log, linked on the course page. Lab 4.3 tomorrow is graded.</p></aside>
+</section>
+</div>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:20:49Z","version":"2027.1.0","commit":"b2439be"},"course":{"id":"dev-dat-201","code":"DEV-DAT-201","title":"Modern Data Engineering","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-201/","repo":"SDAIAAcademy/dev-dat-201","home":"../index.html"},"deck":{"id":"day3","kind":"day","day":3,"label":"Day 3","title":"Modelling, transformation and contracts","prev":"day2.html","next":"day4.html","md":"day3.md","alt":{}},"sessions":[{"n":1,"label":"Session 1","title":"Grain, facts and dimensions","slide":"s1","outcomes":["Declare the grain of a fact table in one sentence","Join each fact row to the dimension version valid on its date","Detect a fan-out join by reconciling counts and sums"],"minutes":55,"lab":{"id":"3.1","title":"Declare the grain and catch a fan-out","minutes":25,"href":"../labs/D3_1.ipynb"}},{"n":2,"label":"Session 2","title":"Tests, environments and state-aware builds","slide":"s2","outcomes":["Build models as version-controlled SQL with tests and documentation","Run one project against a development and a production target","Rebuild only what changed with a state-aware selection"],"minutes":70,"lab":{"id":"3.2","title":"Star schema as tested transformations","minutes":45,"href":"../labs/D3_2.ipynb"}},{"n":3,"label":"Session 3","title":"Open contract standards","slide":"s3","outcomes":["Write a data contract in the Open Data Contract Standard","Record field classification in the contract","Compile the contract into checks that stop the build"],"minutes":65,"lab":{"id":"3.3","title":"Write a contract and break it on purpose","minutes":40,"href":"../labs/D3_3.ipynb"}},{"n":4,"label":"Session 4","title":"Verifying agent-written transformations","slide":"s4","outcomes":["Review a generated model against the grain, the tests and a reconciliation","Find a defect that passes the tests and write the missing test","Decide to accept, fix or reject, and record why"],"minutes":50,"lab":{"id":"3.4","title":"Review an agent-written model","minutes":25,"href":"../labs/D3_4.ipynb"}}],"slides":[{"id":"title","n":1,"title":"Modelling, transformation and contracts","kind":"title","session":0,"hash":"9b1cf6e7","md":"#### [day3#title] Modelling, transformation and contracts\n\n*SDAIA Academy · Modern Data Engineering*\n\nDay 3: A star schema as tested code, held to a contract\n\nAI Engineering Track · 4 teaching days + capstone day · 4 sessions · 4 labs · DEV-DAT-201","notes":"Day 3 turns the loaded history into the table finance reads. Two graded labs today (3.2 and 3.3). Open with the legacy report's second fault: costs from today's price list. By the end of Session 1 everyone can say why that is wrong and what the fact's grain is.","minutes":2,"lo":[]},{"id":"agenda","n":2,"title":"Modelling, transformation and contracts","kind":"content","session":0,"hash":"d9e1b690","md":"#### [day3#agenda] Modelling, transformation and contracts\n\n*Today*\n\n- **Session 1 · Grain, facts and dimensions**: One sentence of grain decides every join; a reconciliation catches the join that breaks it\n- **Session 2 · Tests, environments and state-aware builds**: Models as version-controlled SQL, tests that stop a build, two targets, and rebuilding only what changed\n- **Session 3 · Open contract standards**: A contract written in an open standard, with classification, compiled into checks the build cannot skip\n- **Session 4 · Verifying agent-written transformations**: Generated SQL is reviewed like any other: against the grain, the tests and a reconciliation","notes":"","minutes":1,"lo":[]},{"id":"check-review-day2","n":3,"title":"Which validity range is right?","kind":"quiz","session":0,"hash":"a3cfee94","md":"#### [day3#check-review-day2] Which validity range is right?\n\n*Review of Day 2*\n\n**Question:** An item moved from the cold zone to the dry zone on day 40. The storage-zone history is type 2. Which pair of rows records it correctly?\n\n- A. Cold valid until day 40, not current; dry valid from day 40, current\n- B. One row, dry, valid from the first day, current\n- C. Cold valid from the first day, current; dry valid from day 40, current\n- D. Cold valid until the day the load ran; dry valid from that day","notes":"Answer: the first. The last option is the subtle one from Lab 2.2: the record's own change time, never the load time.","minutes":3,"lo":["LO3"]},{"id":"s1","n":4,"title":"Grain, facts and dimensions","kind":"section","session":1,"hash":"f011b2bc","md":"#### [day3#s1] Grain, facts and dimensions\n\n*Session 1*\n\n- Declare the grain of a fact table in one sentence\n- Join each fact row to the dimension version valid on its date\n- Detect a fan-out join by reconciling counts and sums","notes":"","minutes":1,"lo":["LO4"]},{"id":"grain-first","n":5,"title":"Declare the grain: what one row of the fact stands for","kind":"content","session":1,"hash":"e47b1ffe","md":"#### [day3#grain-first] Declare the grain: what one row of the fact stands for\n\n*Before any SQL*\n\n- **A grain sentence.** \"One row per stock movement, as last corrected, with the item's storage zone on the day it moved.\"\n- **Its key.** The columns whose values identify exactly one row: here `move_id`. A test will hold you to it.\n\nEvery later question (which join, which date, which version) is answered by the grain sentence.","notes":"Parallel example: the warehouse's stock movements. In Lab 3.1 participants write the grain of the margin fact themselves; do not write it for them here.","minutes":3,"lo":["LO4"]},{"id":"star-schema","n":6,"title":"A fact table of events, surrounded by the things that describe them","kind":"content","session":1,"hash":"f717391e","md":"#### [day3#star-schema] A fact table of events, surrounded by the things that describe them\n\n*Facts and dimensions*\n\n1. **dim_item** category, unit\n2. **fct_stock_movement** one row per movement: qty, value\n3. **dim_zone** versions over time\n\n- **Facts** are events with numbers you add up.\n- **Dimensions** are the things you filter and group by, kept with their history.\n- A dimension date table lets every report use the same months and weekdays.","notes":"Kimball's star schema is still the default shape for a served layer because finance reads it without help: one join from the fact to each dimension. Sources: dbt documentation, how dimensional models are built with dbt (best-practice guides).","minutes":4,"lo":["LO4"]},{"id":"version-keys","n":7,"title":"A fact row points to the dimension version valid on its own date","kind":"content","session":1,"hash":"f2f40637","md":"#### [day3#version-keys] A fact row points to the dimension version valid on its own date\n\n*Joining to history*\n\n```sql\n-- file: sql · stock movements\nselect m.move_id, m.moved_on, z.zone_sk, m.qty\nfrom movements m\nleft join dim_zone z\n  on z.item_code = m.item_code\n and m.moved_on >= z.valid_from and m.moved_on \u003c z.valid_to   -- one version only\n```\n\n- The surrogate key (`zone_sk`) names the version, not the item.\n- Half-open ranges (from inclusive, to exclusive) never match two versions on the change day.","notes":"The staging models close open versions with 9999-12-31 so the range test needs no special case. Ask: what happens on the change day if both ends are inclusive? Two matches, a fan-out of exactly the lines on that day: hard to spot.","minutes":3,"lo":["LO4"]},{"id":"fan-out","n":8,"title":"A join that matches more than one row multiplies the fact","kind":"content","session":1,"hash":"b3188fa8","md":"#### [day3#fan-out] A join that matches more than one row multiplies the fact\n\n*The silent multiplier*\n\n| move_id | item | zone rows matched | qty counted |\n| --- | --- | --- | --- |\n| MV-0101 | IT-0042 | 1 | 12 |\n| MV-0102 | IT-0077 | 2 (item stored in two zones) | 2 × 8 |\n\n- No error, no warning: the totals are simply larger.\n- The causes: a key that is not unique on the other side, a missing date condition, two current versions.","notes":"The legacy margin report had this fault. In Lab 3.1 participants find which join causes it and by how much, with their own reconciliation.","minutes":4,"lo":["LO4"]},{"id":"reconcile","n":9,"title":"Reconcile rows, distinct keys and a sum, before and after every join","kind":"content","session":1,"hash":"6cc9d1f1","md":"#### [day3#reconcile] Reconcile rows, distinct keys and a sum, before and after every join\n\n*Proving the grain held*\n\n```sql\n-- file: sql\nselect count(*), count(distinct move_id), sum(qty) from movements;\nselect count(*), count(distinct move_id), sum(qty) from fct_stock_movement;\n-- all three equal, or a join changed the grain\n```","notes":"One number is not enough: a join can drop some rows and double others and keep the count. Three numbers together are very hard to fool. Tomorrow this becomes a dbt test that fails the build.","minutes":3,"lo":["LO4"]},{"id":"additive","n":10,"title":"Store what adds up; compute ratios from the sums","kind":"content","session":1,"hash":"90a7d384","md":"#### [day3#additive] Store what adds up; compute ratios from the sums\n\n*Measures*\n\n| Measure | Add across rows? | So |\n| --- | --- | --- |\n| Quantity, value, cost | Yes | Store per row |\n| Stock on hand | Across items, not across days | Take the last day of the period |\n| Margin percent | Never | sum(margin) / sum(revenue) at the level asked |","notes":"Averaging a percentage across branches gives every branch the same weight; finance means the weighted figure. The monthly mart computes margin_pct from its own sums.","minutes":3,"lo":["LO4"]},{"id":"check-grain","n":11,"title":"What does the reconciliation tell you?","kind":"quiz","session":1,"hash":"50707ddf","md":"#### [day3#check-grain] What does the reconciliation tell you?\n\n*Checkpoint*\n\n**Question:** Before the zone join: 60,000 rows, 60,000 distinct move ids, 1.2 million units. After it: 60,410 rows, 60,000 distinct move ids, 1.21 million units.\n\n- A. The join dropped 410 movements\n- B. The join added 410 new movements\n- C. Some movements matched two zone rows; the join fanned out\n- D. The difference is rounding in the units","notes":"Answer: a fan-out. Ask what they would check next: which items match two zone rows, and on which dates.","minutes":3,"lo":["LO4"]},{"id":"lab-3-1","n":12,"title":"Declare the grain and catch a fan-out","kind":"lab","session":1,"hash":"8491c156","md":"#### [day3#lab-3-1] Declare the grain and catch a fan-out\n\nLab 3.1 · 25 min\n\nAddition to the entry's lab lines: the margin fact's grain, a naive cost join caught by a reconciliation, and the fix: the primary supplier's cost valid on the order date.\n\n[D3_1.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D3_1.ipynb)\n\n- [ ] Write the grain and the columns that identify a row (4 min)\n- [ ] Join lines to every supplier cost and reconcile counts (6 min)\n- [ ] Fix the join with the primary supplier and the order date (9 min)\n- [ ] Compare the margin from today's price list with the dated cost (6 min)\n- [ ] ✱ Stretch: Find the item that gained a second supplier in March and show what the naive join does to that month.","notes":"Short lab. In step 3 the common error is a range that includes both ends, or comparing with the load date. Step 4's discussion: which way did today's price list move each month's margin? Let them read their own numbers.","minutes":25,"lo":[]},{"id":"s2","n":13,"title":"Tests, environments and state-aware builds","kind":"section","session":2,"hash":"3116d69a","md":"#### [day3#s2] Tests, environments and state-aware builds\n\n*Session 2*\n\n- Build models as version-controlled SQL with tests and documentation\n- Run one project against a development and a production target\n- Rebuild only what changed with a state-aware selection","notes":"","minutes":1,"lo":["LO4"]},{"id":"debrief-3-1","n":14,"title":"The naive join added 962 rows; today's price list understated every month","kind":"content","session":2,"hash":"b25c82c2","md":"#### [day3#debrief-3-1] The naive join added 962 rows; today's price list understated every month\n\n*Debrief of Lab 3.1*\n\n| Month | Margin, today's cost | Margin, dated cost |\n| --- | --- | --- |\n| January | 5,698,126.18 | 5,784,120.22 |\n| February | 5,312,248.19 | 5,367,583.00 |\n| March | 6,060,042.17 | 6,090,187.58 |","notes":"From the Lab 3.1 solution run: 10,303 completed lines became 11,265 rows in the naive join. Costs rose over the quarter, so today's costs make older months look worse; the gap shrinks towards March.","minutes":2,"lo":["LO4"]},{"id":"dbt-models","n":15,"title":"A dbt model is a SELECT in a file; ref() draws the graph","kind":"content","session":2,"hash":"7dcd50f5","md":"#### [day3#dbt-models] A dbt model is a SELECT in a file; ref() draws the graph\n\n*Transformations as code*\n\n```sql\n-- file: models/marts/fct_stock_movement.sql\nselect m.move_id, m.moved_on, z.zone_sk,\n       m.qty, m.qty * i.unit_value as value\nfrom {{ ref('stg_movements') }} m\njoin {{ ref('stg_items') }} i using (item_code)\nleft join {{ ref('dim_zone') }} z\n  on z.item_code = m.item_code\n and m.moved_on >= z.valid_from\n and m.moved_on \u003c z.valid_to\n```\n\n- dbt wraps the SELECT in the CREATE statement for you.\n- `ref()` names the model it reads, so dbt knows the order to build in.\n- The project is a folder of files in git: reviewed, versioned, rebuilt.","notes":"dbt-core with the DuckDB adapter runs inside the notebook in the labs. Staging models are views, marts are tables: set once in dbt_project.yml. Sources: dbt documentation, models and ref.","minutes":4,"lo":["LO4"]},{"id":"dbt-tests","n":16,"title":"Generic tests on columns, singular tests for anything else","kind":"content","session":2,"hash":"3e14b7fa","md":"#### [day3#dbt-tests] Generic tests on columns, singular tests for anything else\n\n*Tests in the build*\n\n```yaml\n# file: models/marts/_marts.yml\nmodels:\n  - name: fct_stock_movement\n    columns:\n      - name: move_id\n        data_tests: [unique, not_null]\n      - name: zone_sk\n        data_tests:\n          - relationships:\n              arguments:\n                to: ref('dim_zone')\n                field: zone_sk\n```\n\n```sql\n-- file: tests/assert_no_units_lost.sql\n-- returns a row only when something is wrong\nselect 'units differ'\nfrom (select sum(qty) q\n      from {{ ref('fct_stock_movement') }}) f,\n     (select sum(qty) q\n      from {{ ref('stg_movements') }}) s\nwhere f.q \u003c> s.q\n```","notes":"A test is a query that returns the rows that break a rule: zero rows is a pass. In the dbt version used here, a generic test's parameters go under \"arguments:\". `dbt build` runs each model and then its tests, and skips everything downstream of a failure.","minutes":4,"lo":["LO4"]},{"id":"docs-lineage","n":17,"title":"Descriptions live beside the model; lineage comes from ref()","kind":"content","session":2,"hash":"afeb765f","md":"#### [day3#docs-lineage] Descriptions live beside the model; lineage comes from ref()\n\n*Documentation from the code*\n\n- `dbt docs generate` writes the manifest (models, tests, descriptions, the graph) and the catalogue (the built columns and types).\n- The lineage of a column on Day 1 was traced by hand; here it is read from the manifest.\n- A description that is not in the repository is not documentation.","notes":"In the lab participants walk the manifest's parent_map upwards from the fact to the sources. The same files feed catalogue tools; lineage events across tools are DEV-DAT-204's subject.","minutes":3,"lo":["LO4"]},{"id":"environments","n":18,"title":"One project, two targets: build where it is safe to fail","kind":"content","session":2,"hash":"ec5c7c65","md":"#### [day3#environments] One project, two targets: build where it is safe to fail\n\n*Development and production*\n\n```yaml\n# file: profiles.yml\nmart:\n  target: dev\n  outputs:\n    dev:  {type: duckdb, path: \"{{ env_var('DD201_DB') }}\", schema: dev}\n    prod: {type: duckdb, path: \"{{ env_var('DD201_DB') }}\", schema: prod}\n```","notes":"No path is written into the profile: it comes from the environment, so the repository carries nothing of one machine. In real deployments dev and prod are separate databases with separate permissions; here they are schemas in one file.","minutes":3,"lo":["LO4"]},{"id":"state-modified","n":19,"title":"Compare with production's manifest; build only what changed and what depends on it","kind":"content","session":2,"hash":"4aa2b011","md":"#### [day3#state-modified] Compare with production's manifest; build only what changed and what depends on it\n\n*State-aware builds*\n\n```bash\n# file: terminal\ndbt build --target prod --select state:modified+ --state prod_manifest/\n```\n\n- `state:modified`: the models whose code or configuration differs from the saved manifest.\n- `+` after it: everything downstream, with their tests.","notes":"On a large project this turns an hour's rebuild into minutes, and makes a change's blast radius visible before it ships. Sources: dbt documentation, node selection syntax and state.","minutes":3,"lo":["LO4"]},{"id":"lab-3-2-brief","n":20,"title":"The fact, the mart and the tests that keep them honest","kind":"content","session":2,"hash":"36f3990d","md":"#### [day3#lab-3-2-brief] The fact, the mart and the tests that keep them honest\n\n*Lab 3.2, the graded lab*\n\n- Staging and dimensions are given; the fact, the mart and their tests are yours.\n- Green in development before production.\n- Graded: your trainer marks the run and asks you to explain one step.","notes":"Graded: mark the run in class and ask each participant to explain one step of their own code. No variant sheet is written yet (see the README, Assessment). dbt prints only failures in the notebook; the full log stays off to avoid file locks on Windows.","minutes":2,"lo":["LO4"]},{"id":"check-dbt","n":21,"title":"Which test catches this?","kind":"quiz","session":2,"hash":"33ea0c15","md":"#### [day3#check-dbt] Which test catches this?\n\n*Checkpoint*\n\n**Question:** A change to the stock-movement fact joins the zone table without the date condition. Every move id is still present once per zone version, and no column is NULL.\n\n- A. relationships from zone_sk to dim_zone\n- B. unique on move_id\n- C. not_null on zone_sk\n- D. a test that staging quantities are positive","notes":"Answer: unique on the grain. A reconciliation of sums would catch it too.","minutes":3,"lo":["LO4"]},{"id":"lab-3-2","n":22,"title":"Star schema as tested transformations","kind":"lab","session":2,"hash":"08533bf1","md":"#### [day3#lab-3-2] Star schema as tested transformations\n\nLab 3.2 · 45 min\n\nEntry lab, graded: the fact and the monthly mart as dbt models over the supplied staging and dimensions, with tests, built in development and production, and their lineage.\n\n[D3_2.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D3_2.ipynb)\n\n- [ ] Read the staging models and the dimensions (5 min)\n- [ ] Write fct_order_line at the declared grain (12 min)\n- [ ] Write mart_margin_monthly for the finance lead (6 min)\n- [ ] Add column tests and a reconciliation test (9 min)\n- [ ] Build in development, then production, then only what changed (8 min)\n- [ ] Generate documentation and list the fact's lineage (5 min)\n- [ ] ✱ Stretch: Warn when a month's margin moves by more than 5 percent between two builds, and say why a warning and not a failure.","notes":"Graded. The fact is the heavy step: watch for joins to dimensions without the date range, and for cost and margin left as floating point. Step 5: the state comparison needs production's manifest copied before the change. Anyone whose build does not go green by minute 30 continues with the reference models that the safety net copies; they keep the marks of the steps they finished.","minutes":45,"lo":[]},{"id":"s3","n":23,"title":"Open contract standards","kind":"section","session":3,"hash":"8b873dc6","md":"#### [day3#s3] Open contract standards\n\n*Session 3*\n\n- Write a data contract in the Open Data Contract Standard\n- Record field classification in the contract\n- Compile the contract into checks that stop the build","notes":"","minutes":1,"lo":["LO5"]},{"id":"debrief-3-2","n":24,"title":"10,915 lines, every test green, and one model rebuilt for one change","kind":"content","session":3,"hash":"0f09b711","md":"#### [day3#debrief-3-2] 10,915 lines, every test green, and one model rebuilt for one change\n\n*Debrief of Lab 3.2*\n\n- **10,915** rows in the fact, one per order line\n- **18,269,236.16** margin, all statuses, dated cost\n- **1** model rebuilt by state:modified+","notes":"From the Lab 3.2 solution run. The fact's lineage reaches six source tables. Ask who found a failing test on their first build and what it was: usually the reconciliation, after a fan-out on the customer join.","minutes":3,"lo":["LO4"]},{"id":"why-contracts","n":25,"title":"A contract says what a table promises, so a change cannot break a reader by surprise","kind":"content","session":3,"hash":"4a7b885b","md":"#### [day3#why-contracts] A contract says what a table promises, so a change cannot break a reader by surprise\n\n*An agreement between two teams*\n\n- **The producer.** Builds the table. Wants to change it freely.\n- **The consumer.** Reads the table every month. Needs columns, types and meaning to stay put.\n\nWritten in a standard format, the agreement can be checked by a machine in every build, before anything ships.","notes":"Here the producer is the data engineer and the consumer is the finance lead. The same applies between the procurement system and the pipeline: Day 2's drift policy was an informal contract.","minutes":3,"lo":["LO5"]},{"id":"odcs","n":26,"title":"The Open Data Contract Standard writes the agreement as YAML","kind":"content","session":3,"hash":"2c900da8","md":"#### [day3#odcs] The Open Data Contract Standard writes the agreement as YAML\n\n*An open standard*\n\n```yaml\n# file: contracts/stock_on_hand_daily.odcs.yaml · a parallel example\napiVersion: v3.2.0\nkind: DataContract\nid: warehouse-stock-on-hand-daily\nversion: 1.0.0\nstatus: active\nschema:\n  - name: stock_on_hand_daily\n    properties:\n      - {name: stock_date, logicalType: date, physicalType: DATE,\n         required: true, primaryKey: true, primaryKeyPosition: 1, classification: restricted}\n      - {name: item_code, logicalType: string, physicalType: VARCHAR,\n         required: true, primaryKey: true, primaryKeyPosition: 2, classification: restricted}\n      - {name: units, logicalType: integer, physicalType: INTEGER, required: true, classification: restricted}\n```","notes":"ODCS is maintained by the Bitol project under the LF AI & Data Foundation, Apache 2.0. Version 3.2.0 is used here. logicalType is the meaning (string, date, number, integer, ...); physicalType is the engine's type. Sources: ODCS v3.2.0 on GitHub.","minutes":4,"lo":["LO5"]},{"id":"schema-keys","n":27,"title":"Name, type, required, key: each line becomes a check","kind":"content","session":3,"hash":"871ba7ca","md":"#### [day3#schema-keys] Name, type, required, key: each line becomes a check\n\n*What each property promises*\n\n| In the contract | Checked in the build as |\n| --- | --- |\n| name and physicalType | The column exists with that type |\n| required: true | not_null |\n| primaryKey on two properties | The pair is unique |\n| classification | Copied into the documentation for readers and reviewers |","notes":"The compiler in the labs (labs/contract.py) is the course's own small tool; real projects use the standard's own tooling or a data-contract CLI. The mapping is the point, not the tool.","minutes":3,"lo":["LO5"]},{"id":"quality-rules","n":28,"title":"Quality rules: a metric or a query, and a comparison","kind":"content","session":3,"hash":"7dd97b6f","md":"#### [day3#quality-rules] Quality rules: a metric or a query, and a comparison\n\n*Beyond the schema*\n\n```yaml\n# file: the same contract, quality section\n    quality:\n      - type: library\n        metric: rowCount\n        mustBeGreaterThan: 0\n      - type: sql\n        query: SELECT count(*) FROM ${object} WHERE units \u003c 0\n        mustBe: 0\n```","notes":"Other comparisons: mustNotBe, mustBeGreaterOrEqualTo, mustBeLessThan, mustBeLessOrEqualTo, mustBeBetween. Library metrics include nullValues, missingValues, invalidValues, duplicateValues and rowCount. Severity levels, service levels and alerting are DEV-DAT-204.","minutes":3,"lo":["LO5"]},{"id":"classification-in-contract","n":29,"title":"Each property carries its classification","kind":"content","session":3,"hash":"099d89c4","md":"#### [day3#classification-in-contract] Each property carries its classification\n\n*Day 2's register, carried forward*\n\nThe register said how a field must be handled; the contract puts that beside the field, where every reader of the table sees it. A property that names a person cannot slip into a served table without someone writing its classification down.","notes":"The capstone contract adds the customer dimension, where the pseudonymised key is personal data under the course's register.","minutes":2,"lo":["LO5"]},{"id":"breaking-or-not","n":30,"title":"Adding is compatible; renaming, retyping and removing break readers","kind":"content","session":3,"hash":"9d07aefa","md":"#### [day3#breaking-or-not] Adding is compatible; renaming, retyping and removing break readers\n\n*Changes*\n\n| Change | Effect on a reader | Contract version |\n| --- | --- | --- |\n| Add a column | None | Minor: 1.0.0 to 1.1.0 |\n| Rename a column | The old name is gone | Major: 2.0.0, both served for a while |\n| Change a type | Comparisons and sums break | Major |","notes":"Versioning and deprecation policies are covered properly in DEV-DAT-204; here the rule of thumb is enough to read a failing build. Do not say what the producer's change in Lab 3.3 is.","minutes":3,"lo":["LO5"]},{"id":"check-contract","n":31,"title":"What should the build do?","kind":"quiz","session":3,"hash":"55825eb1","md":"#### [day3#check-contract] What should the build do?\n\n*Checkpoint*\n\n**Question:** The stock-on-hand contract promises `units` as INTEGER. A change makes it DECIMAL(12,3) to allow part-units, and adds a column `unit_of_measure`.\n\n- A. Fail, because a column was added\n- B. Pass, because no column was removed\n- C. Pass, and tell the readers afterwards\n- D. Fail on the type of units, and pass the added column","notes":"Answer: fail on the type only.","minutes":3,"lo":["LO5"]},{"id":"lab-3-3","n":32,"title":"Write a contract and break it on purpose","kind":"lab","session":3,"hash":"55eccd27","md":"#### [day3#lab-3-3] Write a contract and break it on purpose\n\nLab 3.3 · 40 min\n\nEntry lab, graded: turn the finance lead's requirements into an ODCS contract for the monthly margin mart, compile it into tests that run in the build, then apply a seeded breaking change and watch the build fail.\n\n[D3_3.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D3_3.ipynb)\n\n- [ ] Read the finance lead's requirements (4 min)\n- [ ] Write the contract: schema, types, keys and classification (12 min)\n- [ ] Add two quality rules (6 min)\n- [ ] Compile the contract to tests and build green (6 min)\n- [ ] Apply the seeded breaking change and read the failure (8 min)\n- [ ] Write what the producer must do instead (4 min)\n- [ ] ✱ Stretch: Make a compatible change, an added column, and show that the contract still passes.","notes":"Graded. The physical types are printed in the first cell: participants copy them, they do not guess. In step 5 make sure they read which test failed and what it printed, not only that the build failed. No variant sheet is written yet (see the README, Assessment): mark the run in class and ask each participant to explain one step of their own code.","minutes":40,"lo":[]},{"id":"s4","n":33,"title":"Verifying agent-written transformations","kind":"section","session":4,"hash":"fd736590","md":"#### [day3#s4] Verifying agent-written transformations\n\n*Session 4*\n\n- Review a generated model against the grain, the tests and a reconciliation\n- Find a defect that passes the tests and write the missing test\n- Decide to accept, fix or reject, and record why","notes":"","minutes":1,"lo":["LO4"]},{"id":"debrief-3-3","n":34,"title":"The producer's change failed in the producer's own build","kind":"content","session":4,"hash":"02530fd2","md":"#### [day3#debrief-3-3] The producer's change failed in the producer's own build\n\n*Debrief of Lab 3.3*\n\n| Promised | Built after the change |\n| --- | --- |\n| month VARCHAR | month DATE |\n| net_revenue DECIMAL(38,2) | missing (renamed to revenue) |\n\nThe added column of the compatible change passed the same contract.","notes":"From the Lab 3.3 solution run: the schema test failed with two rows, and the rules that read net_revenue stopped with errors. Ask for one participant's reply to the producer.","minutes":3,"lo":["LO5"]},{"id":"agents-write-sql","n":35,"title":"An agent writes plausible SQL fast; plausible is not the same as right","kind":"content","session":4,"hash":"85257c58","md":"#### [day3#agents-write-sql] An agent writes plausible SQL fast; plausible is not the same as right\n\n*Agent-written transformations*\n\n- It optimises for code that runs and tests that pass.\n- It does not know your grain, your history rules or what finance reads.\n- Its summary of its own change is a claim, not evidence.","notes":"The capstone allows any AI tool and asks the participant to defend agent-written code. This session is the method for that.","minutes":3,"lo":["LO4"]},{"id":"review-gates","n":36,"title":"Four gates for any change, whoever wrote it","kind":"content","session":4,"hash":"7fc34f27","md":"#### [day3#review-gates] Four gates for any change, whoever wrote it\n\n*The review*\n\n1. **Read** Diff it against the model it replaces, join by join\n2. **Test** Build with every existing test\n3. **Reconcile** Against the reference: rows, keys, sums\n4. **Add a test** For what the others missed","notes":"Reading comes first because it tells you which reconciliations to run. Each gate catches a different kind of defect; Lab 3.4 has one of each.","minutes":4,"lo":["LO4"]},{"id":"what-tests-miss","n":37,"title":"Tests check what someone thought of; a defect lives where nobody did","kind":"content","session":4,"hash":"6d4f229e","md":"#### [day3#what-tests-miss] Tests check what someone thought of; a defect lives where nobody did\n\n*Blind spots*\n\n| Defect in a stock fact | Caught by |\n| --- | --- |\n| Zone join without a date | unique on move_id |\n| Today's unit value for every movement | A reconciliation of value against the reference |\n| Movement month taken from the correction date | Neither, until someone writes the test |","notes":"The examples are the stock-movement fact, not the lab's model. Ask which of the three they would have found by reading alone.","minutes":3,"lo":["LO4"]},{"id":"one-row-per-key","n":38,"title":"Remove the duplicates first, then compare the sums","kind":"content","session":4,"hash":"39138b4a","md":"#### [day3#one-row-per-key] Remove the duplicates first, then compare the sums\n\n*Reconciling a broken model*\n\nA fan-out inflates every sum and hides any second defect inside the same numbers. Compare on one row per key and each difference has one cause.","notes":"QUALIFY row_number() over (partition by key) = 1 is the shortest way in DuckDB.","minutes":2,"lo":["LO4"]},{"id":"decide-record","n":39,"title":"Accept, fix or reject, with the evidence, and keep the new test","kind":"content","session":4,"hash":"abcb04ba","md":"#### [day3#decide-record] Accept, fix or reject, with the evidence, and keep the new test\n\n*The outcome*\n\n- **Accept.** Every gate passed, and you can say why each change is right.\n- **Fix.** Small defects: fix them, say what you changed, rerun the gates.\n- **Reject.** The change alters what a row means: send it back with the evidence.","notes":"Whatever the outcome, the test written in the fourth gate stays in the project; the defect cannot return unnoticed.","minutes":3,"lo":["LO4"]},{"id":"check-review","n":40,"title":"Is the agent's claim enough?","kind":"quiz","session":4,"hash":"6069a405","md":"#### [day3#check-review] Is the agent's claim enough?\n\n*Checkpoint*\n\n**Question:** An agent rewrote the stock fact and reports: \"all 14 tests pass; totals unchanged\". You confirm both. The finance team reads the fact by week.\n\n- A. Not yet: reconcile by week and read the diff for date logic\n- B. Accept: the tests and the totals are the evidence\n- C. Reject: agent-written code is not allowed in the fact\n- D. Ask the agent to write more tests and accept if they pass","notes":"Answer: reconcile at the reader's level. Do not connect it to the lab's defects aloud.","minutes":3,"lo":["LO4"]},{"id":"lab-3-4","n":41,"title":"Review an agent-written model","kind":"lab","session":4,"hash":"980d982f","md":"#### [day3#lab-3-4] Review an agent-written model\n\nLab 3.4 · 25 min\n\nAddition to the entry's lab lines, AI-tutor: a coding agent proposed a new version of the margin fact; build it against the tests and a reconciliation, find its three defects, write the test that would have caught the hidden one, and decide.\n\n[D3_4.ipynb](https://sdaiaacademy.github.io/dev-dat-201/labs/D3_4.ipynb)\n\n- [ ] Read the agent's model and its claim (4 min)\n- [ ] Build it with the existing tests (5 min)\n- [ ] Reconcile it against the reference fact (6 min)\n- [ ] Write the missing test (6 min)\n- [ ] Write the review decision (4 min)\n- [ ] ✱ Stretch: Ask an assistant to fix the model, then put its fix through the same review.","notes":"Let them find the defects. If someone is stuck after step 3, ask: which column does finance group by, and where does the agent's model take it from? The stretch uses an assistant: the same gates apply to its fix.","minutes":25,"lo":[]},{"id":"wrap-up","n":42,"title":"Three things to keep","kind":"content","session":4,"hash":"226aa40b","md":"#### [day3#wrap-up] Three things to keep\n\n*Day 3 · wrap-up*\n\n- **Grain first.** One sentence, one key, and a reconciliation after every join.\n- **Promises in the build.** Tests and a contract that fail before a reader is surprised.\n- **Review by evidence.** Read, test, reconcile, add a test: for agents and colleagues alike.","notes":"Ask each participant what test they would add to their own Lab 3.2 project after today.","minutes":2,"lo":[]},{"id":"next","n":43,"title":"Day 4: Orchestration and table formats","kind":"content","session":4,"hash":"2ecf755a","md":"#### [day3#next] Day 4: Orchestration and table formats\n\n*Next*\n\nThe pipeline as assets that recover by re-running, the mart as a Delta table read by a second engine, and one customer erased everywhere.","notes":"Guided self-study after Day 3 (60 minutes): finish Lab 3.4 and write the review decision; read the Delta Lake protocol's overview of the transaction log, linked on the course page. Lab 4.3 tomorrow is graded.","minutes":1,"lo":[]}],"activities":[{"id":"check-review-day2-q1","slide":"check-review-day2","type":"single","prompt":"An item moved from the cold zone to the dry zone on day 40. The storage-zone history is type 2. Which pair of rows records it correctly?","options":[{"key":"A","text":"Cold valid until day 40, not current; dry valid from day 40, current"},{"key":"B","text":"One row, dry, valid from the first day, current"},{"key":"C","text":"Cold valid from the first day, current; dry valid from day 40, current"},{"key":"D","text":"Cold valid until the day the load ran; dry valid from that day"}],"correct":[0],"explanation":"The old version closes at the change time and the new one opens there; exactly one version is current.","misconceptions":["","Overwrites history: movements before day 40 now look as if they were in the dry zone","Leaves two current versions, so every later join to the current zone doubles","Uses the load time, so a late load shifts the change to a day it did not happen"],"lo":["LO3"]},{"id":"check-grain-q1","slide":"check-grain","type":"single","prompt":"Before the zone join: 60,000 rows, 60,000 distinct move ids, 1.2 million units. After it: 60,410 rows, 60,000 distinct move ids, 1.21 million units.","options":[{"key":"A","text":"The join dropped 410 movements"},{"key":"B","text":"The join added 410 new movements"},{"key":"C","text":"Some movements matched two zone rows; the join fanned out"},{"key":"D","text":"The difference is rounding in the units"}],"correct":[2],"explanation":"More rows with the same number of distinct keys means some keys now appear more than once.","misconceptions":["The distinct count is unchanged, so no movement is missing","Copies of the same movement are not new data; the grain was one row per movement","","Rounding never adds rows; the extra rows are duplicates of existing ids"],"lo":["LO4"]},{"id":"check-dbt-q1","slide":"check-dbt","type":"single","prompt":"A change to the stock-movement fact joins the zone table without the date condition. Every move id is still present once per zone version, and no column is NULL.","options":[{"key":"A","text":"relationships from zone_sk to dim_zone"},{"key":"B","text":"unique on move_id"},{"key":"C","text":"not_null on zone_sk"},{"key":"D","text":"a test that staging quantities are positive"}],"correct":[1],"explanation":"Without the date condition a movement matches every version of its item's zone, so its id appears more than once.","misconceptions":["Every zone_sk the join returns exists in dim_zone, so this test passes","","The join returns a zone for every row, so nothing is NULL","The units in the source are unchanged; only the fact's copy of them grows, and this test reads only the source"],"lo":["LO4"]},{"id":"check-contract-q1","slide":"check-contract","type":"single","prompt":"The stock-on-hand contract promises units as INTEGER. A change makes it DECIMAL(12,3) to allow part-units, and adds a column unit_of_measure.","options":[{"key":"A","text":"Fail, because a column was added"},{"key":"B","text":"Pass, because no column was removed"},{"key":"C","text":"Pass, and tell the readers afterwards"},{"key":"D","text":"Fail on the type of units, and pass the added column"}],"correct":[3],"explanation":"A changed type breaks the promise; an added column breaks nothing. The producer needs a new major version for the first.","misconceptions":["The added column is compatible; it is not why the build should stop","A type change breaks readers who compare or sum the column as an integer","The contract exists to stop exactly this before it ships, not after",""],"lo":["LO5"]},{"id":"check-review-q1","slide":"check-review","type":"single","prompt":"An agent rewrote the stock fact and reports: \"all 14 tests pass; totals unchanged\". You confirm both. The finance team reads the fact by week.","options":[{"key":"A","text":"Not yet: reconcile by week and read the diff for date logic"},{"key":"B","text":"Accept: the tests and the totals are the evidence"},{"key":"C","text":"Reject: agent-written code is not allowed in the fact"},{"key":"D","text":"Ask the agent to write more tests and accept if they pass"}],"correct":[0],"explanation":"Totals can stay right while rows move between weeks; check at the level the reader uses.","misconceptions":["","Passing tests only covers what the tests check; weekly figures are not among them","Rejecting without evidence teaches nothing and may throw away a good change","More tests of the same kind check the same things again"],"lo":["LO4"]}],"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":"day3.md","llms":"../llms.txt"},"tasks":[],"tools":[]},"bridge":{"allowedOrigins":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>
