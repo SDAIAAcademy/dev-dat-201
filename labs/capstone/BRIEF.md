@@ -32,7 +32,10 @@ first quarter; read every file before you design anything.
 - A row that fails the type rules (dates are ISO `YYYY-MM-DD`; a price is a number) goes to
   quarantine with a reason; it is not repaired.
 - `margin` is net revenue minus cost; `margin_pct` is margin as a percentage of net revenue, rounded
-  half up to two decimals.
+  half up to two decimals. In each mart row, `net_revenue` sums every counted line, `cost` sums the
+  lines that have a cost, and `margin` is that row's `net_revenue` minus its `cost`: a line without
+  a cost adds its revenue to `margin`, and `lines_without_cost` tells the reader how many such
+  lines the row holds.
 - Erasing a customer removes the customer, not the sales: their order lines stay in the figures,
   linked to no customer.
 - The served layer holds no contact data and no customer code: customers appear by keyed

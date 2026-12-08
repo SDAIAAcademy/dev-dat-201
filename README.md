@@ -42,7 +42,8 @@ Participants build one batch pipeline end to end for a fictional trading company
 The whole course follows one case: **the trading company (fictional)**, a wholesale distributor of
 commercial kitchen and catering supplies in one unnamed region, whose monthly margin report nobody
 trusts. It has no name, and neither do its region, branches, products or people: branches are
-`BR-1` to `BR-4`, and suppliers, items, customers and orders carry invented codes (`SUP-`, `IT-`,
+`BR-1` to `BR-3` in the labs' first quarter and `BR-1` to `BR-4` in the capstone's second, and
+suppliers, items, customers and orders carry invented codes (`SUP-`, `IT-`,
 `CU-`, `OR-`). Its sources are weekly sales extracts, a supplier API, a change feed of supplier
 costs and a customer file. All of it is synthetic, generated with a fixed seed by
 `labs/prepare_data.py` and `labs/ref.py`; contact fields are format-invalid placeholders

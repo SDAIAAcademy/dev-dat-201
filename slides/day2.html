@@ -59,8 +59,8 @@
       <tr class="hl"><td>notes_week_02 (copy).csv</td><td>47ab…</td><td class="num">0</td><td>skipped</td></tr>
     </table>
     <pre class="code s" data-file="python · delivery notes, a parallel example"><code class="language-python">digest = sha256(path.read_bytes()).hexdigest()
-if con.sql("SELECT 1 FROM load_log WHERE sha256 = ?",
-           params=[digest]).fetchone():
+if con.execute("SELECT 1 FROM load_log WHERE sha256 = ?",
+               [digest]).fetchone():
     return 0                      # loaded before
 insert_rows(path)
 log(path.name, digest, rows)</code></pre>
@@ -155,7 +155,7 @@ while True:
     if not cursor:
         break
 merge(rows)                                         # first the data ...
-save_state("carrier_api", max(r["updated_at"] for r in rows))   # ... then the watermark</code></pre>
+save_state("carrier_api", max((r["updated_at"] for r in rows), default=since))  # ... then the watermark</code></pre>
   <aside class="notes"><p>The order of the last two lines matters: if the merge fails, the watermark has not moved and the next run fetches the same rows again. The merge must therefore be idempotent too. A cursor is opaque: pass it back as received, never build one yourself.</p></aside>
 </section>
 
@@ -184,7 +184,7 @@ save_state("carrier_api", max(r["updated_at"] for r in rows))   # ... then the w
     <tr class="hl"><td>IT-0042</td><td>Z-dry</td><td>day 40</td><td>NULL</td><td>true</td></tr>
   </table>
   <ul class="bullets small mt">
-    <li>A fact joins to the version valid on its own date: <code>d BETWEEN valid_from AND coalesce(valid_to, '9999-12-31')</code>.</li>
+    <li>A fact joins to the version valid on its own date: <code>d &gt;= valid_from AND d &lt; coalesce(valid_to, '9999-12-31')</code>, closed at the start and open at the end, so the change day matches one version only.</li>
     <li>The first version you ever saw is assumed valid from the start, and the notes say so.</li>
   </ul>
   <aside class="notes"><p>Parallel example: an item's storage zone. Type 1 would make every past movement look as if it had always been in the dry zone. Ask: which attribute of a supplier does the margin report need as of the order date? The cost, above all; that is the change feed.</p></aside>
