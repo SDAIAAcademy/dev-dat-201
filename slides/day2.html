@@ -1,158 +1,434 @@
-<section class="slide title" id="title" data-auto="title">
-  <aside class="notes">REPLACE: welcome; introduce yourself; one question to the room that calibrates the pace; the rhythm of the day</aside>
+<!-- ======================= OPENING (counts to session 1) ======================= -->
+<section class="slide title" id="title" data-auto="title" data-minutes="2">
+  <aside class="notes"><p>Day 2 is about change: data that arrives again, arrives late, changes shape and changes value. Open by asking what Lab 1.3 showed about the legacy report's February figure: a re-sent file was summed twice. Today the load itself stops that from happening.</p></aside>
 </section>
 
-<section class="slide" id="agenda" data-auto="agenda"></section>
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1"></section>
 
-<!-- Session 1 -->
+<section class="slide" id="check-review-day1" data-lo="LO2" data-label="Review" data-minutes="3">
+  <div class="kicker">Review of Day 1</div>
+  <h2>Which predicate finds every changed row since the last load?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2">
+    <p class="lead">The warehouse's stock counts are corrected days after they are taken. Last night's load stored the largest <code>updated_at</code> it saw. Tonight's load must pick up every new count and every correction.</p>
+    <div class="opts">
+      <div class="opt" data-why="Misses every correction to a count taken before last night">WHERE counted_on &gt; the date of the last load</div>
+      <div class="opt" data-ok>WHERE updated_at &gt; the stored watermark</div>
+      <div class="opt" data-why="Re-reads a fixed window and still misses corrections older than it">WHERE counted_on within the last seven days</div>
+      <div class="opt" data-why="Finds the latest version per key but says nothing about what changed since the last load">ROW_NUMBER over the count id, keep 1</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The change time moves whenever a row changes, whatever its business date; the watermark records how far the last load got.</div>
+  </div>
+  <aside class="notes"><p>Answer: updated_at above the watermark. ROW_NUMBER is right for keeping the latest version once the rows are loaded; it does not select what to load.</p></aside>
+</section>
 
-<section class="slide section" id="s1" data-auto="section" data-session="1"></section>
+<!-- ======================= SESSION 1 ======================= -->
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1"></section>
 
-<section class="slide" id="s1-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="it-will-run-twice" data-lo="LO3" data-label="Twice" data-minutes="3">
+  <div class="kicker">The second run</div>
+  <h2>Every load will run twice one day</h2>
+  <div class="cols cols-4 gap-s">
+    <div class="card c-navy flat"><h4>A retry</h4><p class="small mb0">The scheduler retries after a timeout that hid a success.</p></div>
+    <div class="card c-teal flat"><h4>A restart</h4><p class="small mb0">The machine restarts in the middle of a run.</p></div>
+    <div class="card c-cyan flat"><h4>A backfill</h4><p class="small mb0">Someone reloads last month after a fix.</p></div>
+    <div class="card c-coral flat"><h4>A re-delivery</h4><p class="small mb0">The source sends the same data again.</p></div>
+  </div>
+  <p class="lead mt">A load that doubles its rows on the second run turns every one of these into a wrong report.</p>
+  <aside class="notes"><p>Ask for a story from the room: who has seen a dashboard double overnight? The cause is almost always one of these four.</p></aside>
+</section>
+
+<section class="slide" id="idempotent" data-lo="LO3" data-label="Idempotent" data-minutes="3">
+  <div class="kicker">Idempotent loads</div>
+  <h2>Running a load twice leaves the same result as running it once</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Replace a slice</h4><p class="small mb0">Delete the month, insert the month, in one transaction.</p></div>
+    <div class="card c-cyan"><h4>Merge by key</h4><p class="small mb0">Update the rows whose key exists, insert the rest.</p></div>
+    <div class="card c-coral"><h4>Skip by log</h4><p class="small mb0">Record what was loaded; load only what is not recorded.</p></div>
+  </div>
+  <aside class="notes"><p>All three are used this week: skip by log in Lab 2.1, merge by key in Lab 2.2, replace a slice when Day 4 publishes one month at a time. Plain INSERT is the one pattern that is never idempotent.</p></aside>
+</section>
+
+<section class="slide" id="load-log" data-lo="LO3" data-label="Load log" data-minutes="5">
+  <div class="kicker">Skip by log</div>
+  <h2>A load log records each file by the hash of its content</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <table class="t small">
+      <tr><th>file_name</th><th>sha256</th><th class="num">rows</th><th>loaded_at</th></tr>
+      <tr><td>notes_week_01.csv</td><td>9c1e…</td><td class="num">412</td><td>day 8</td></tr>
+      <tr><td>notes_week_02.csv</td><td>47ab…</td><td class="num">398</td><td>day 15</td></tr>
+      <tr class="hl"><td>notes_week_02 (copy).csv</td><td>47ab…</td><td class="num">0</td><td>skipped</td></tr>
+    </table>
+    <pre class="code s" data-file="python · delivery notes, a parallel example"><code class="language-python">digest = sha256(path.read_bytes()).hexdigest()
+if con.sql("SELECT 1 FROM load_log WHERE sha256 = ?",
+           params=[digest]).fetchone():
+    return 0                      # loaded before
+insert_rows(path)
+log(path.name, digest, rows)</code></pre>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>The example is the carriers' delivery-note files, not the sales extracts. The copy under a new name is skipped because its bytes are the same. Ask what happens if the carrier re-sends the same notes with a new export time in every row: the hash differs and the file loads again. That case is in the lab, and a later step must handle it.</p></aside>
 </section>
 
-<section class="slide" id="s1-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
-  </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+<section class="slide" id="hash-or-name" data-lo="LO3" data-label="Hash or name" data-minutes="2">
+  <div class="kicker">What identifies a file?</div>
+  <h2>A name says where a file was put; a hash says what is in it</h2>
+  <ul class="bullets">
+    <li>The same content under two names: a hash skips the second.</li>
+    <li>One name reused for new content: a hash loads it.</li>
+    <li>The same rows with a new export time: a new hash. Only a key on the rows themselves catches it.</li>
+  </ul>
+  <aside class="notes"><p>Two layers of defence: the load log stops re-delivered files; deduplication on the business key (Day 1's ROW_NUMBER) stops re-delivered rows.</p></aside>
 </section>
 
-<section class="slide lab" id="lab-2-1" data-auto="lab" data-lab="2.1">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
-</section>
-
-<!-- Session 2 -->
-
-<section class="slide section" id="s2" data-auto="section" data-session="2"></section>
-
-<section class="slide" id="s2-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="schema-drift" data-lo="LO3" data-label="Schema drift" data-minutes="4">
+  <div class="kicker">Schema drift</div>
+  <h2>Sources change shape without asking</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <pre class="code s" data-file="sql · delivery notes"><code class="language-sql">-- week 9 adds vehicle_code
+ALTER TABLE landing ADD COLUMN vehicle_code VARCHAR;
+
+INSERT INTO landing BY NAME
+SELECT *, 'notes_week_09.csv' AS source_file
+FROM read_csv('notes_week_09.csv', all_varchar = true);</code></pre>
+    <div class="stack">
+      <div class="card c-coral flat"><h4>By position</h4><p class="small mb0">A new column in the middle shifts every value after it into the wrong column, often silently.</p></div>
+      <div class="card c-teal flat"><h4>By name</h4><p class="small mb0">Each value lands in its own column; an unknown column is refused until someone adds it.</p></div>
+    </div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>Earlier rows get NULL in the new column, which is true: those files never had it. Do not back-fill a default that pretends to know. Sources: DuckDB documentation, INSERT statement (BY NAME).</p></aside>
 </section>
 
-<section class="slide" id="s2-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="drift-policy" data-lo="LO3" data-label="Drift policy" data-minutes="3">
+  <div class="kicker">Decide before it happens</div>
+  <h2>A drift policy says what the load does with each kind of change</h2>
+  <table class="t small">
+    <tr><th>Change</th><th>Load does</th><th>Then</th></tr>
+    <tr><td>Column added</td><td>Absorb by name</td><td>Classify the new field before it is served</td></tr>
+    <tr><td>Column removed</td><td>Stop and alert</td><td>Ask the owner: gone, or renamed?</td></tr>
+    <tr><td>Type changed</td><td>Load as text; quarantine what fails</td><td>Agree the type with the owner</td></tr>
+    <tr><td>Column renamed</td><td>Seen as removed plus added</td><td>Map it in the cleaned zone</td></tr>
+  </table>
+  <aside class="notes"><p>"Classify the new field" links to Session 4: a field that arrives without warning may be personal data. Day 3's contract turns this policy into an agreement with the source owner.</p></aside>
+</section>
+
+<section class="slide" id="check-idempotent" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which load can run twice safely?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3">
+    <p class="lead">The delivery-note load runs nightly. Last night it inserted the rows, then crashed before writing its log row. Tonight it runs again.</p>
+    <div class="opts">
+      <div class="opt" data-why="The log has no row for the file, so tonight's run inserts the same rows a second time">Insert the rows, then write the log row, as two statements</div>
+      <div class="opt" data-why="Names are reused and copies are renamed; the name proves nothing about content">Skip any file whose name is already in the landing table</div>
+      <div class="opt" data-why="Moves the risk: a crash after the log row and before the insert loses the file for good">Write the log row first, then insert the rows</div>
+      <div class="opt" data-ok>Insert the rows and the log row in one transaction</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> In one transaction both happen or neither does, so the log always tells the truth about what was loaded.</div>
+  </div>
+  <aside class="notes"><p>Answer: one transaction. The Lab 2.1 stretch proves it with a failure between the two statements.</p></aside>
+</section>
+
+<section class="slide lab" id="lab-2-1" data-auto="lab" data-lab="2.1" data-minutes="30">
+  <aside class="notes"><p>Step 2 is where most people go wrong: they check the file name. In step 4 the first March load fails on purpose; make sure they read the error before fixing it. Step 5 is a discussion: the re-sent copy has new export times, so its hash differs; the latest-version rule from Lab 1.3 removes its lines.</p></aside>
+</section>
+
+<!-- ======================= SESSION 2 ======================= -->
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1"></section>
+
+<section class="slide" id="capture-change" data-lo="LO3" data-label="Capturing change" data-minutes="4">
+  <div class="kicker">Change data capture</div>
+  <h2>Three ways to learn what changed in a source</h2>
+  <div class="cols cols-3">
+    <div class="card c-navy"><h4>Compare snapshots</h4><p class="small mb0">Copy everything, diff with yesterday. Simple, expensive, misses changes between copies.</p></div>
+    <div class="card c-teal"><h4>Query by change time</h4><p class="small mb0">Ask for rows changed since a watermark. Needs a reliable change time; misses deletes and in-between versions.</p></div>
+    <div class="card c-coral"><h4>Read a change feed</h4><p class="small mb0">Every insert, update and delete in commit order. Complete, but each event must be applied once.</p></div>
+  </div>
+  <aside class="notes"><p>The supplier API in the lab is the second kind; the cost feed is the third. Reading a database's own log directly (log-based capture with a connector) is DEV-DAT-203's subject; here the feed arrives as files.</p></aside>
+</section>
+
+<section class="slide" id="watermark-cursor" data-lo="LO3" data-label="Watermark and cursor" data-minutes="4">
+  <div class="kicker">An incremental API</div>
+  <h2>The watermark says where the last load ended; the cursor says where this page ends</h2>
+  <pre class="code s" data-file="python · a carrier's delivery-status API, a parallel example"><code class="language-python">since, cursor, rows = load_state("carrier_api"), None, []
+while True:
+    body = get(f"/deliveries?updated_since={since}" + (f"&amp;cursor={cursor}" if cursor else ""))
+    rows += body["data"]
+    cursor = body["next_cursor"]
+    if not cursor:
+        break
+merge(rows)                                         # first the data ...
+save_state("carrier_api", max(r["updated_at"] for r in rows))   # ... then the watermark</code></pre>
+  <aside class="notes"><p>The order of the last two lines matters: if the merge fails, the watermark has not moved and the next run fetches the same rows again. The merge must therefore be idempotent too. A cursor is opaque: pass it back as received, never build one yourself.</p></aside>
+</section>
+
+<section class="slide" id="merge" data-lo="LO3" data-label="Merge" data-minutes="4">
+  <div class="kicker">Merge by key</div>
+  <h2>Compare each incoming row with the current version, and act only on a difference</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-navy"><b>Hash</b>the tracked fields of each incoming row</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Join</b>to the current version by key</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Same hash</b>nothing to do</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>New or different</b>close and insert</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <p class="lead mt">Fetching the same rows twice then changes nothing: the second time every hash matches.</p>
+  <aside class="notes"><p>The hash covers the fields the business wants history for. A field that changes often and does not matter (a last-viewed time) stays out of it, or every load creates a new version.</p></aside>
 </section>
 
-<section class="slide lab" id="lab-2-2" data-auto="lab" data-lab="2.2">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+<section class="slide" id="scd-types" data-lo="LO3" data-label="Type 1 or 2" data-minutes="4">
+  <div class="kicker">Slowly changing dimensions</div>
+  <h2>Type 1 overwrites; type 2 keeps every version with its validity</h2>
+  <table class="t small">
+    <tr><th>item</th><th>storage_zone</th><th>valid_from</th><th>valid_to</th><th>is_current</th></tr>
+    <tr><td>IT-0042</td><td>Z-cold</td><td>2000-01-01</td><td>day 40</td><td>false</td></tr>
+    <tr class="hl"><td>IT-0042</td><td>Z-dry</td><td>day 40</td><td>NULL</td><td>true</td></tr>
+  </table>
+  <ul class="bullets small mt">
+    <li>A fact joins to the version valid on its own date: <code>d BETWEEN valid_from AND coalesce(valid_to, '9999-12-31')</code>.</li>
+    <li>The first version you ever saw is assumed valid from the start, and the notes say so.</li>
+  </ul>
+  <aside class="notes"><p>Parallel example: an item's storage zone. Type 1 would make every past movement look as if it had always been in the dry zone. Ask: which attribute of a supplier does the margin report need as of the order date? The cost, above all; that is the change feed.</p></aside>
 </section>
 
-<!-- Session 3 -->
+<section class="slide" id="feed-once" data-lo="LO3" data-label="A change feed" data-minutes="3">
+  <div class="kicker">Applying a change feed</div>
+  <h2>In log order, at most once, deletes included</h2>
+  <ul class="bullets">
+    <li><b>Log order:</b> sort by the sequence number, never by arrival.</li>
+    <li><b>At most once:</b> store the last sequence number applied; skip anything at or below it, and any event delivered twice.</li>
+    <li><b>Deletes:</b> close the current version and open none. History stays, because old facts still need it.</li>
+  </ul>
+  <aside class="notes"><p>Feeds are usually delivered at least once, so duplicates are normal, not an error. The lab's February file contains one; nothing in the notebook points at it.</p></aside>
+</section>
 
-<section class="slide section" id="s3" data-auto="section" data-session="3"></section>
+<section class="slide" id="lab-2-2-brief" data-lo="LO3" data-label="Graded lab" data-minutes="2">
+  <div class="kicker">Lab 2.2, the graded lab</div>
+  <h2>Two incremental loads, then the same loads again</h2>
+  <ul class="bullets">
+    <li>The supplier API runs on your own machine; set its clock to each month end and load.</li>
+    <li>The proof is the second run: zero changes and identical history.</li>
+    <li>The graded run is a variant your trainer hands out; checks say PASS or "not yet", never the value.</li>
+  </ul>
+  <aside class="notes"><p>Hand out the variant sheet from the trainer pack. The local API listens on 127.0.0.1 only and stops when the notebook ends; nothing leaves the machine.</p></aside>
+</section>
 
-<section class="slide" id="s3-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="check-scd" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What does the second run do?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3">
+    <p class="lead">The storage-zone load fetched the same twenty items twice because a retry fired after a timeout. Each item's zone is unchanged since the first fetch. What should the second merge do?</p>
+    <div class="opts">
+      <div class="opt" data-ok>Nothing: every incoming hash equals the current version's</div>
+      <div class="opt" data-why="Treats a repeated fetch as a change: history gains versions nothing caused">Close the twenty current versions and open twenty new ones</div>
+      <div class="opt" data-why="Turns history into a copy of the source and loses the earlier zones">Overwrite the twenty rows in place</div>
+      <div class="opt" data-why="Makes a normal retry an error; the load must absorb it without help">Stop with an error, because the rows were already loaded</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The merge acts on differences only, so a repeated fetch leaves history exactly as it was.</div>
+  </div>
+  <aside class="notes"><p>Answer: nothing. This is the property Lab 2.2 step 4 proves on the real loads.</p></aside>
+</section>
+
+<section class="slide lab" id="lab-2-2" data-auto="lab" data-lab="2.2" data-minutes="45">
+  <aside class="notes"><p>Graded. Watch step 2: some close the old version with the load time instead of the record's own change time. In step 3 the common mistakes are ordering by committed_at instead of lsn and inserting a version for a delete. Step 6 needs the versions file beside the API; give no hint about which suppliers it finds.</p></aside>
+</section>
+
+<!-- ======================= SESSION 3 ======================= -->
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1"></section>
+
+<section class="slide" id="debrief-2-2" data-lo="LO3" data-label="Debrief 2.2" data-minutes="4">
+  <div class="kicker">Debrief of Lab 2.2</div>
+  <h2>Three month-end loads kept 38 supplier versions and missed five</h2>
+  <div class="cols cols-3">
+    <div class="stat"><div class="big">38 / 30</div><div class="lbl">supplier versions / current</div></div>
+    <div class="stat"><div class="big">205 / 164</div><div class="lbl">cost versions / current</div></div>
+    <div class="stat"><div class="big">0</div><div class="lbl">changes on the second run</div></div>
+  </div>
+  <ul class="bullets small mt">
+    <li>Four suppliers changed before the first load ever ran: their December versions were never seen.</li>
+    <li>One supplier changed twice in February; a month-end load sees only the last change.</li>
+    <li>The cost feed missed nothing: a feed carries every change, a "changed since" API only the latest.</li>
+  </ul>
+  <aside class="notes"><p>Numbers from the Lab 2.2 solution run on the published data. The point for the capstone: say in the README which history a source cannot give you, and what the first-seen version's valid_from of 2000-01-01 assumes.</p></aside>
+</section>
+
+<section class="slide" id="how-big" data-lo="LO1" data-label="How big" data-minutes="4">
+  <div class="kicker">How big is big?</div>
+  <h2>Most analytical data fits on one machine</h2>
+  <table class="t small">
+    <tr><th>Data</th><th>Rough size</th><th>One machine?</th></tr>
+    <tr><td>This quarter's order lines</td><td>About 11 thousand rows, under 1 MB as Parquet</td><td>Trivially</td></tr>
+    <tr><td>Ten years of a mid-sized distributor</td><td>Tens of millions of rows, a few GB</td><td>Yes, in seconds</td></tr>
+    <tr><td>Every click of a national app</td><td>Billions of rows a day, many TB</td><td>Measure: probably not</td></tr>
+  </table>
+  <aside class="notes"><p>The middle row is the common case in practice. A modern laptop or one cloud machine has many cores, tens of gigabytes of memory and fast local disks, and single-node engines spill to disk when memory runs out.</p></aside>
+</section>
+
+<section class="slide" id="single-node-engines" data-lo="LO1" data-label="Single node" data-minutes="3">
+  <div class="kicker">Single-node engines</div>
+  <h2>Columnar, vectorised and able to spill to disk</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-teal"><h4>DuckDB</h4><p class="small mb0">An in-process SQL database: no server, reads Parquet and CSV in place, spills larger-than-memory work to disk.</p></div>
+    <div class="card c-cyan"><h4>Polars</h4><p class="small mb0">A data frame library with a lazy query planner: the same kind of plan, written as Python expressions.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>Both process data in column batches on every core. In Lab 2.3 participants write the same aggregation in each and must make the figures agree to the cent; the subtle part is rounding.</p></aside>
 </section>
 
-<section class="slide" id="s3-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
-  </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
-</section>
-
-<section class="slide lab" id="lab-2-3" data-auto="lab" data-lab="2.3">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
-</section>
-
-<!-- Session 4 -->
-
-<section class="slide section" id="s4" data-auto="section" data-session="4"></section>
-
-<section class="slide" id="s4-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="what-a-cluster-costs" data-lo="LO1" data-label="Clusters" data-minutes="4">
+  <div class="kicker">Distributed engines</div>
+  <h2>A cluster adds capacity, and also network, coordination and operations</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-teal"><h4>What it adds</h4><ul class="bullets small mb0"><li>Data larger than one machine's disks</li><li>Work split across many machines</li><li>Many heavy users at once</li></ul></div>
+    <div class="card c-coral"><h4>What it costs</h4><ul class="bullets small mb0"><li>Data shuffled over the network</li><li>Start-up and scheduling time on every job</li><li>A platform to run, secure and pay for</li></ul></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>This course describes a distributed engine and does not run one: the course machine has no Java runtime and the case data is far too small to show a benefit. Say this plainly. The same SQL ideas (partitions, columnar files, pruning) carry over.</p></aside>
 </section>
 
-<section class="slide" id="s4-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="evidence-for-scale" data-lo="LO1" data-label="Evidence" data-minutes="3">
+  <div class="kicker">When to move</div>
+  <h2>Move to a distributed engine on evidence, not on fashion</h2>
+  <ul class="bullets">
+    <li>The data, even compressed and spilled, does not fit one machine.</li>
+    <li>The run misses its deadline after the query and the layout are tuned.</li>
+    <li>Concurrent users queue behind each other on one machine.</li>
+  </ul>
+  <aside class="notes"><p>Each is measurable. Ask the room which of the three the trading company is close to: none. Their growth rate decides when to look again.</p></aside>
+</section>
+
+<section class="slide" id="measure-honestly" data-lo="LO1" data-label="Measuring" data-minutes="3">
+  <div class="kicker">Measuring</div>
+  <h2>Grow the input, keep the machine, record both</h2>
+  <ul class="bullets">
+    <li>Scale the same data by copies with distinct keys, so the engine cannot shortcut duplicates.</li>
+    <li>Check that both engines give the same answer before timing them.</li>
+    <li>Best of three, machine noted, ratios compared.</li>
+  </ul>
+  <aside class="notes"><p>The order matters: correctness before speed. A fast wrong answer is the most expensive kind.</p></aside>
+</section>
+
+<section class="slide" id="check-scale" data-lo="LO1" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What should the team do?</h2>
+  <div class="quiz" data-type="single" data-lo="LO1">
+    <p class="lead">The stock-movement history is 40 million rows, 2 GB as Parquet, growing 10% a year. The nightly aggregation takes four minutes on one machine and must finish within an hour. A vendor proposes a cluster.</p>
+    <div class="opts">
+      <div class="opt" data-why="Chooses on fashion: no measured limit is near">Adopt the cluster now, before the data grows</div>
+      <div class="opt" data-why="Pays the cost of the change for a deadline already met fifteen times over">Rewrite the job for a cluster to make it faster</div>
+      <div class="opt" data-ok>Stay on one machine and record the size and run time to watch</div>
+      <div class="opt" data-why="Throws away history the business may need, to solve a problem that does not exist">Keep only the last year of movements</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Every measured limit has a wide margin; the evidence for a move is a threshold you can watch.</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Answer: stay and watch. Ask what threshold they would write down: for example run time above thirty minutes or data above the machine's disk.</p></aside>
 </section>
 
-<section class="slide lab" id="lab-2-4" data-auto="lab" data-lab="2.4">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+<section class="slide lab" id="lab-2-3" data-auto="lab" data-lab="2.3" data-minutes="30">
+  <aside class="notes"><p>Expect Colab and laptops to differ by a factor; that is the point. The usual failure is the engines disagreeing by a few currency units per group: rounding each line half to even in one engine and half up in the other. Let them find it. Quick mode (DD201_QUICK=1) uses sizes 1, 2 and 4.</p></aside>
 </section>
 
-<section class="slide" id="wrap-up">
+<!-- ======================= SESSION 4 ======================= -->
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1"></section>
+
+<section class="slide" id="why-classify" data-lo="LO5" data-label="Why classify" data-minutes="3">
+  <div class="kicker">ELT keeps everything</div>
+  <h2>Loading first means you hold data you never asked for</h2>
+  <ul class="bullets">
+    <li>The raw zone keeps every field a source sends, including ones nobody needs.</li>
+    <li>A field that arrives without warning (Session 1's drift) may be personal data.</li>
+    <li>The PDPL limits collected personal data to the minimum necessary for the purpose (Article 11(3)).</li>
+  </ul>
+  <aside class="notes"><p>Quote only what the law says; this course read the English text of the Personal Data Protection Law. Article 11(3): the content of personal data shall be limited to the minimum amount necessary to achieve the purpose of the collection. How a company applies that to its own pipelines is its own policy, which is what the register is.</p></aside>
+</section>
+
+<section class="slide" id="classification-levels" data-lo="LO5" data-label="Levels" data-minutes="4">
+  <div class="kicker">A classification scheme</div>
+  <h2>Four levels by the harm disclosure would do</h2>
+  <table class="t small">
+    <tr><th>Level</th><th>Example in the warehouse's visitor log</th></tr>
+    <tr><td>Top Secret</td><td>None here</td></tr>
+    <tr><td>Secret</td><td>The visitor's phone number</td></tr>
+    <tr><td>Restricted</td><td>Visit times, purpose of visit</td></tr>
+    <tr><td>Public</td><td>The warehouse's opening hours</td></tr>
+  </table>
+  <div class="callout note mt"><b>Whose scheme?</b> The national Data Classification Policy defines these four levels for public entities. The trading company is private: the course uses them as the company's own rule, modelled on the national levels.</div>
+  <aside class="notes"><p>Parallel example: the warehouse's visitor log, not the customer file of the lab. The assignment of a field to a level is the company's judgement and is recorded with a reason; the levels' names come from the NDMO Data Classification Policy, whose scope is public entities.</p></aside>
+</section>
+
+<section class="slide" id="personal-or-not" data-lo="LO5" data-label="Personal data" data-minutes="3">
+  <div class="kicker">The second question</div>
+  <h2>Does the field identify a person, directly or indirectly?</h2>
+  <div class="cols cols-2">
+    <div class="card c-coral"><h4>Personal</h4><p class="small mb0">A visitor's name or phone; a code that points to one visitor's record; a sole trader's business details.</p></div>
+    <div class="card c-teal"><h4>Not personal</h4><p class="small mb0">A company's code; a count of visits per day; the warehouse's opening hours.</p></div>
+  </div>
+  <aside class="notes"><p>The PDPL's definition (Article 1) covers data that may lead to identifying an individual directly or indirectly, and lists contact numbers among its examples. A company customer's code is not personal; a sole trader's code is, because the business is the person.</p></aside>
+</section>
+
+<section class="slide" id="keep-pseudonymise-drop" data-lo="LO5" data-label="Minimise" data-minutes="3">
+  <div class="kicker">One action per field</div>
+  <h2>Keep, pseudonymise or drop, and write down why</h2>
+  <table class="t small">
+    <tr><th>Visitor log field</th><th>Needed for visits per day?</th><th>Action</th></tr>
+    <tr><td>visit_time</td><td>Yes</td><td>Keep</td></tr>
+    <tr><td>visitor_id</td><td>Only to count repeat visits</td><td>Pseudonymise</td></tr>
+    <tr><td>phone, name</td><td>No</td><td>Drop before the cleaned zone</td></tr>
+  </table>
+  <aside class="notes"><p>The register is the artefact: every field, its level, the personal flag, the action and a one-line reason. In Lab 2.4 participants build it for the customer file and the supplier API.</p></aside>
+</section>
+
+<section class="slide" id="keyed-pseudonym" data-lo="LO5" data-label="Keyed hash" data-minutes="3">
+  <div class="kicker">Pseudonyms</div>
+  <h2>Use a keyed hash, and keep the key out of the repository</h2>
+  <pre class="code s" data-file="python · visitor ids"><code class="language-python">import hmac, hashlib
+def pseudonym(visitor_id: str, key: bytes) -> str:
+    return "VK-" + hmac.new(key, visitor_id.encode(), hashlib.sha256).hexdigest()[:16]</code></pre>
+  <ul class="bullets small">
+    <li>The same id always gives the same pseudonym, so joins still work.</li>
+    <li>Without the key, nobody can recompute it from a list of possible ids.</li>
+  </ul>
+  <aside class="notes"><p>The lab's key is public on purpose and marked as lab-only; in production it lives in a secrets store. The lab stretch shows that a plain hash of a patterned code is reversed in a second.</p></aside>
+</section>
+
+<section class="slide" id="pseudonymous-not-anonymous" data-lo="LO5" data-label="Not anonymous" data-minutes="2">
+  <div class="kicker">A common mistake</div>
+  <h2>Pseudonymised data is still personal data</h2>
+  <p class="lead">Whoever holds the key, or enough other fields, can link a pseudonym back to a person. Pseudonymisation lowers the risk; it does not remove the obligations. The served table still has a classification, an owner and a test.</p>
+  <aside class="notes"><p>Link to Day 4: when a person asks for destruction, the pseudonym is how the pipeline finds every row about them.</p></aside>
+</section>
+
+<section class="slide" id="check-classify" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What should happen to this field?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5">
+    <p class="lead">The visitor log gains a field, <code>emergency_contact_phone</code>. The report built on it counts visits per day and per visiting company.</p>
+    <div class="opts">
+      <div class="opt" data-why="Keeps personal data the purpose does not need, against the minimum-necessary principle">Keep it in the served table in case it is useful later</div>
+      <div class="opt" data-ok>Drop it before the served layer and record the decision</div>
+      <div class="opt" data-why="A pseudonym is for a join key; nothing joins on this phone, so it should not travel at all">Pseudonymise it and keep it in the served table</div>
+      <div class="opt" data-why="Hides it from one reader but keeps it in the table and in every extract">Keep it but hide the column in the dashboard</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The report does not need it, so it does not reach the layer people read; the register says so and the test enforces it.</div>
+  </div>
+  <aside class="notes"><p>Answer: drop and record. Ask what the raw zone should do with it: keep only as long as the raw retention rule says, with access restricted.</p></aside>
+</section>
+
+<section class="slide lab" id="lab-2-4" data-auto="lab" data-lab="2.4" data-minutes="30">
+  <aside class="notes"><p>The register is judgement; the checks only test the customer-file decisions, which follow from what the report needs. The test in step 5 must cover every served table, so the colleague's table is caught without being named. The stretch reverses all 400 plain hashes in about a second.</p></aside>
+</section>
+
+<section class="slide" id="wrap-up" data-minutes="2">
   <div class="kicker">Day 2 · wrap-up</div>
   <h2>Three things to keep</h2>
   <div class="cols cols-3">
-    <div class="card c-teal"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-coral"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-purple"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
+    <div class="card c-teal"><h4>Twice is the test</h4><p class="small mb0">A load is finished when running it again changes nothing.</p></div>
+    <div class="card c-coral"><h4>History on purpose</h4><p class="small mb0">Type 2 with validity ranges, and a note on what a source could not tell you.</p></div>
+    <div class="card c-purple"><h4>Minimum necessary</h4><p class="small mb0">Every field classified; only what the report needs is served.</p></div>
   </div>
+  <aside class="notes"><p>Ask each participant which of the five missed supplier versions would have changed a margin figure, and how they would find out.</p></aside>
 </section>
 
-<section class="slide dark" id="next" data-label="Next">
+<section class="slide dark" id="next" data-label="Next" data-minutes="1">
   <div class="kicker">Next</div>
-  <h2>Day 3: REPLACE: the theme of this unit, in a few words</h2>
-  <p class="lead">REPLACE: what participants prepare before then; unfinished labs can be finished at home</p>
-  <aside class="notes">REPLACE: accounts, installs or reading participants need before the next unit</aside>
+  <h2>Day 3: Modelling, transformation and contracts</h2>
+  <p class="lead">A star schema built as tested dbt models, a contract with the finance lead, and a review of SQL an agent wrote.</p>
+  <aside class="notes"><p>Guided self-study after Day 2 (60 minutes): finish Lab 2.4 and its stretch; read the dbt introduction to models and tests linked on the course page. Lab 3.2 and Lab 3.3 tomorrow are graded.</p></aside>
 </section>

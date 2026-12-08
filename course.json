@@ -276,7 +276,7 @@
           "lab": {
             "id": "2.1",
             "title": "A file load that a re-run cannot double",
-            "summary": "Addition to the entry's lab lines: load the weekly extracts with a load log keyed by content hash, re-run the load and show nothing doubles, then absorb the column that the March files add.",
+            "summary": "Addition to the entry's lab lines: a load log keyed by content hash, a re-run that adds nothing, and a new column absorbed by name.",
             "minutes": 30,
             "steps": [
               {
@@ -296,7 +296,7 @@
                 "minutes": 7
               },
               {
-                "text": "Explain why the re-sent copy passes the hash check, and which later step removes its lines",
+                "text": "Explain why the re-sent copy passes the hash check, and what removes its lines",
                 "minutes": 3
               }
             ],
@@ -319,7 +319,7 @@
           "lab": {
             "id": "2.2",
             "title": "Incremental API and change-feed loads with history",
-            "summary": "Entry lab, graded: load the supplier API incrementally with a cursor and a stored watermark, apply the supplier cost change feed with type 2 history, then repeat every load and show identical counts and history.",
+            "summary": "Entry lab, graded: the supplier API loaded with a cursor and a watermark, the cost change feed applied as type 2 history, then every load repeated with nothing changed.",
             "minutes": 45,
             "steps": [
               {
@@ -327,11 +327,11 @@
                 "minutes": 9
               },
               {
-                "text": "Merge suppliers as type 2: close the old version, open the new",
+                "text": "Merge suppliers as type 2 history",
                 "minutes": 9
               },
               {
-                "text": "Apply the cost feed in log order, skipping what is already applied",
+                "text": "Apply the cost feed in log order, once",
                 "minutes": 10
               },
               {
@@ -409,7 +409,7 @@
           "lab": {
             "id": "2.4",
             "title": "Classify every field, keep only what the report needs",
-            "summary": "Addition to the entry's lab lines: build the classification register of the customer and supplier fields, replace the customer code with a keyed pseudonym, drop contact fields and test that none reaches the served tables.",
+            "summary": "Addition to the entry's lab lines: a classification register, a keyed pseudonym for the customer code, no contact field served, and a test that proves it.",
             "minutes": 30,
             "steps": [
               {
