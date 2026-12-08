@@ -1,158 +1,467 @@
-<section class="slide title" id="title" data-auto="title">
-  <aside class="notes">REPLACE: welcome; introduce yourself; one question to the room that calibrates the pace; the rhythm of the day</aside>
+<!-- ======================= OPENING (counts to session 1) ======================= -->
+<section class="slide title" id="title" data-auto="title" data-minutes="2">
+  <aside class="notes"><p>Day 3 turns the loaded history into the table finance reads. Two graded labs today (3.2 and 3.3). Open with the legacy report's second fault: costs from today's price list. By the end of Session 1 everyone can say why that is wrong and what the fact's grain is.</p></aside>
 </section>
 
-<section class="slide" id="agenda" data-auto="agenda"></section>
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1"></section>
 
-<!-- Session 1 -->
+<section class="slide" id="check-review-day2" data-lo="LO3" data-label="Review" data-minutes="3">
+  <div class="kicker">Review of Day 2</div>
+  <h2>Which validity range is right?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3">
+    <p class="lead">An item moved from the cold zone to the dry zone on day 40. The storage-zone history is type 2. Which pair of rows records it correctly?</p>
+    <div class="opts">
+      <div class="opt" data-ok>Cold valid until day 40, not current; dry valid from day 40, current</div>
+      <div class="opt" data-why="Overwrites history: movements before day 40 now look as if they were in the dry zone">One row, dry, valid from the first day, current</div>
+      <div class="opt" data-why="Leaves two current versions, so every later join to the current zone doubles">Cold valid from the first day, current; dry valid from day 40, current</div>
+      <div class="opt" data-why="Uses the load time, so a late load shifts the change to a day it did not happen">Cold valid until the day the load ran; dry valid from that day</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The old version closes at the change time and the new one opens there; exactly one version is current.</div>
+  </div>
+  <aside class="notes"><p>Answer: the first. The last option is the subtle one from Lab 2.2: the record's own change time, never the load time.</p></aside>
+</section>
 
-<section class="slide section" id="s1" data-auto="section" data-session="1"></section>
+<!-- ======================= SESSION 1 ======================= -->
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1"></section>
 
-<section class="slide" id="s1-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="grain-first" data-lo="LO4" data-label="Grain" data-minutes="3">
+  <div class="kicker">Before any SQL</div>
+  <h2>Declare the grain: what one row of the fact stands for</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-teal"><h4>A grain sentence</h4><p class="small mb0">"One row per stock movement, as last corrected, with the item's storage zone on the day it moved."</p></div>
+    <div class="card c-navy"><h4>Its key</h4><p class="small mb0">The columns whose values identify exactly one row: here <code>move_id</code>. A test will hold you to it.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <p class="lead mt">Every later question (which join, which date, which version) is answered by the grain sentence.</p>
+  <aside class="notes"><p>Parallel example: the warehouse's stock movements. In Lab 3.1 participants write the grain of the margin fact themselves; do not write it for them here.</p></aside>
 </section>
 
-<section class="slide" id="s1-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="star-schema" data-lo="LO4" data-label="Star schema" data-minutes="4">
+  <div class="kicker">Facts and dimensions</div>
+  <h2>A fact table of events, surrounded by the things that describe them</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-cyan"><b>dim_item</b>category, unit</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>fct_stock_movement</b>one row per movement: qty, value</div>
+    <div class="arrow">←</div>
+    <div class="step c-teal"><b>dim_zone</b>versions over time</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <ul class="bullets small mt">
+    <li><b>Facts</b> are events with numbers you add up.</li>
+    <li><b>Dimensions</b> are the things you filter and group by, kept with their history.</li>
+    <li>A dimension date table lets every report use the same months and weekdays.</li>
+  </ul>
+  <aside class="notes"><p>Kimball's star schema is still the default shape for a served layer because finance reads it without help: one join from the fact to each dimension. Sources: dbt documentation, how dimensional models are built with dbt (best-practice guides).</p></aside>
 </section>
 
-<section class="slide lab" id="lab-3-1" data-auto="lab" data-lab="3.1">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+<section class="slide" id="version-keys" data-lo="LO4" data-label="Version keys" data-minutes="3">
+  <div class="kicker">Joining to history</div>
+  <h2>A fact row points to the dimension version valid on its own date</h2>
+  <pre class="code s" data-file="sql · stock movements"><code class="language-sql">select m.move_id, m.moved_on, z.zone_sk, m.qty
+from movements m
+left join dim_zone z
+  on z.item_code = m.item_code
+ and m.moved_on &gt;= z.valid_from and m.moved_on &lt; z.valid_to   -- one version only</code></pre>
+  <ul class="bullets small">
+    <li>The surrogate key (<code>zone_sk</code>) names the version, not the item.</li>
+    <li>Half-open ranges (from inclusive, to exclusive) never match two versions on the change day.</li>
+  </ul>
+  <aside class="notes"><p>The staging models close open versions with 9999-12-31 so the range test needs no special case. Ask: what happens on the change day if both ends are inclusive? Two matches, a fan-out of exactly the lines on that day: hard to spot.</p></aside>
 </section>
 
-<!-- Session 2 -->
+<section class="slide" id="fan-out" data-lo="LO4" data-label="Fan-out" data-minutes="4">
+  <div class="kicker">The silent multiplier</div>
+  <h2>A join that matches more than one row multiplies the fact</h2>
+  <table class="t small">
+    <tr><th>move_id</th><th>item</th><th>zone rows matched</th><th class="num">qty counted</th></tr>
+    <tr><td>MV-0101</td><td>IT-0042</td><td>1</td><td class="num">12</td></tr>
+    <tr class="hl"><td>MV-0102</td><td>IT-0077</td><td>2 (item stored in two zones)</td><td class="num">2 × 8</td></tr>
+  </table>
+  <ul class="bullets small mt">
+    <li>No error, no warning: the totals are simply larger.</li>
+    <li>The causes: a key that is not unique on the other side, a missing date condition, two current versions.</li>
+  </ul>
+  <aside class="notes"><p>The legacy margin report had this fault. In Lab 3.1 participants find which join causes it and by how much, with their own reconciliation.</p></aside>
+</section>
 
-<section class="slide section" id="s2" data-auto="section" data-session="2"></section>
+<section class="slide" id="reconcile" data-lo="LO4" data-label="Reconcile" data-minutes="3">
+  <div class="kicker">Proving the grain held</div>
+  <h2>Reconcile rows, distinct keys and a sum, before and after every join</h2>
+  <pre class="code s" data-file="sql"><code class="language-sql">select count(*), count(distinct move_id), sum(qty) from movements;
+select count(*), count(distinct move_id), sum(qty) from fct_stock_movement;
+-- all three equal, or a join changed the grain</code></pre>
+  <aside class="notes"><p>One number is not enough: a join can drop some rows and double others and keep the count. Three numbers together are very hard to fool. Tomorrow this becomes a dbt test that fails the build.</p></aside>
+</section>
 
-<section class="slide" id="s2-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="additive" data-lo="LO4" data-label="Measures" data-minutes="3">
+  <div class="kicker">Measures</div>
+  <h2>Store what adds up; compute ratios from the sums</h2>
+  <table class="t small">
+    <tr><th>Measure</th><th>Add across rows?</th><th>So</th></tr>
+    <tr><td>Quantity, value, cost</td><td>Yes</td><td>Store per row</td></tr>
+    <tr><td>Stock on hand</td><td>Across items, not across days</td><td>Take the last day of the period</td></tr>
+    <tr><td>Margin percent</td><td>Never</td><td>sum(margin) / sum(revenue) at the level asked</td></tr>
+  </table>
+  <aside class="notes"><p>Averaging a percentage across branches gives every branch the same weight; finance means the weighted figure. The monthly mart computes margin_pct from its own sums.</p></aside>
+</section>
+
+<section class="slide" id="check-grain" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What does the reconciliation tell you?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4">
+    <p class="lead">Before the zone join: 60,000 rows, 60,000 distinct move ids, 1.2 million units. After it: 60,410 rows, 60,000 distinct move ids, 1.21 million units.</p>
+    <div class="opts">
+      <div class="opt" data-why="The distinct count is unchanged, so no movement is missing">The join dropped 410 movements</div>
+      <div class="opt" data-why="Copies of the same movement are not new data; the grain was one row per movement">The join added 410 new movements</div>
+      <div class="opt" data-ok>Some movements matched two zone rows; the join fanned out</div>
+      <div class="opt" data-why="Rounding never adds rows; the extra rows are duplicates of existing ids">The difference is rounding in the units</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> More rows with the same number of distinct keys means some keys now appear more than once.</div>
+  </div>
+  <aside class="notes"><p>Answer: a fan-out. Ask what they would check next: which items match two zone rows, and on which dates.</p></aside>
+</section>
+
+<section class="slide lab" id="lab-3-1" data-auto="lab" data-lab="3.1" data-minutes="25">
+  <aside class="notes"><p>Short lab. In step 3 the common error is a range that includes both ends, or comparing with the load date. Step 4's discussion: which way did today's price list move each month's margin? Let them read their own numbers.</p></aside>
+</section>
+
+<!-- ======================= SESSION 2 ======================= -->
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1"></section>
+
+<section class="slide" id="debrief-3-1" data-lo="LO4" data-label="Debrief 3.1" data-minutes="2">
+  <div class="kicker">Debrief of Lab 3.1</div>
+  <h2>The naive join added 962 rows; today's price list understated every month</h2>
+  <table class="t small">
+    <tr><th>Month</th><th class="num">Margin, today's cost</th><th class="num">Margin, dated cost</th></tr>
+    <tr><td>January</td><td class="num">5,698,126.18</td><td class="num">5,784,120.22</td></tr>
+    <tr><td>February</td><td class="num">5,312,248.19</td><td class="num">5,367,583.00</td></tr>
+    <tr><td>March</td><td class="num">6,060,042.17</td><td class="num">6,090,187.58</td></tr>
+  </table>
+  <aside class="notes"><p>From the Lab 3.1 solution run: 10,303 completed lines became 11,265 rows in the naive join. Costs rose over the quarter, so today's costs make older months look worse; the gap shrinks towards March.</p></aside>
+</section>
+
+<section class="slide" id="dbt-models" data-lo="LO4" data-label="Models" data-minutes="4">
+  <div class="kicker">Transformations as code</div>
+  <h2>A dbt model is a SELECT in a file; ref() draws the graph</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
+    <pre class="code s" data-file="models/marts/fct_stock_movement.sql"><code class="language-sql">select m.move_id, m.moved_on, z.zone_sk,
+       m.qty, m.qty * i.unit_value as value
+from {{ ref('stg_movements') }} m
+join {{ ref('stg_items') }} i using (item_code)
+left join {{ ref('dim_zone') }} z
+  on z.item_code = m.item_code
+ and m.moved_on &gt;= z.valid_from
+ and m.moved_on &lt; z.valid_to</code></pre>
+    <ul class="bullets small">
+      <li>dbt wraps the SELECT in the CREATE statement for you.</li>
+      <li><code>ref()</code> names the model it reads, so dbt knows the order to build in.</li>
+      <li>The project is a folder of files in git: reviewed, versioned, rebuilt.</li>
     </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>dbt-core with the DuckDB adapter runs inside the notebook in the labs. Staging models are views, marts are tables: set once in dbt_project.yml. Sources: dbt documentation, models and ref.</p></aside>
 </section>
 
-<section class="slide" id="s2-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
-  </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
-</section>
-
-<section class="slide lab" id="lab-3-2" data-auto="lab" data-lab="3.2">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
-</section>
-
-<!-- Session 3 -->
-
-<section class="slide section" id="s3" data-auto="section" data-session="3"></section>
-
-<section class="slide" id="s3-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="dbt-tests" data-lo="LO4" data-label="Tests" data-minutes="4">
+  <div class="kicker">Tests in the build</div>
+  <h2>Generic tests on columns, singular tests for anything else</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <pre class="code s" data-file="models/marts/_marts.yml"><code class="language-yaml">models:
+  - name: fct_stock_movement
+    columns:
+      - name: move_id
+        data_tests: [unique, not_null]
+      - name: zone_sk
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_zone')
+                field: zone_sk</code></pre>
+    <pre class="code s" data-file="tests/assert_no_units_lost.sql"><code class="language-sql">-- returns a row only when something is wrong
+select 'units differ'
+from (select sum(qty) q from {{ ref('fct_stock_movement') }}) f,
+     (select sum(qty) q from {{ ref('stg_movements') }}) s
+where f.q &lt;&gt; s.q</code></pre>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>A test is a query that returns the rows that break a rule: zero rows is a pass. In the dbt version used here, a generic test's parameters go under "arguments:". <code>dbt build</code> runs each model and then its tests, and skips everything downstream of a failure.</p></aside>
 </section>
 
-<section class="slide" id="s3-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="docs-lineage" data-lo="LO4" data-label="Docs and lineage" data-minutes="3">
+  <div class="kicker">Documentation from the code</div>
+  <h2>Descriptions live beside the model; lineage comes from ref()</h2>
+  <ul class="bullets">
+    <li><code>dbt docs generate</code> writes the manifest (models, tests, descriptions, the graph) and the catalogue (the built columns and types).</li>
+    <li>The lineage of a column on Day 1 was traced by hand; here it is read from the manifest.</li>
+    <li>A description that is not in the repository is not documentation.</li>
+  </ul>
+  <aside class="notes"><p>In the lab participants walk the manifest's parent_map upwards from the fact to the sources. The same files feed catalogue tools; lineage events across tools are DEV-DAT-204's subject.</p></aside>
+</section>
+
+<section class="slide" id="environments" data-lo="LO4" data-label="Environments" data-minutes="3">
+  <div class="kicker">Development and production</div>
+  <h2>One project, two targets: build where it is safe to fail</h2>
+  <pre class="code s" data-file="profiles.yml"><code class="language-yaml">mart:
+  target: dev
+  outputs:
+    dev:  {type: duckdb, path: "{{ env_var('DD201_DB') }}", schema: dev}
+    prod: {type: duckdb, path: "{{ env_var('DD201_DB') }}", schema: prod}</code></pre>
+  <aside class="notes"><p>No path is written into the profile: it comes from the environment, so the repository carries nothing of one machine. In real deployments dev and prod are separate databases with separate permissions; here they are schemas in one file.</p></aside>
+</section>
+
+<section class="slide" id="state-modified" data-lo="LO4" data-label="State" data-minutes="3">
+  <div class="kicker">State-aware builds</div>
+  <h2>Compare with production's manifest; build only what changed and what depends on it</h2>
+  <pre class="code s" data-file="terminal"><code class="language-bash">dbt build --target prod --select state:modified+ --state prod_manifest/</code></pre>
+  <ul class="bullets small">
+    <li><code>state:modified</code>: the models whose code or configuration differs from the saved manifest.</li>
+    <li><code>+</code> after it: everything downstream, with their tests.</li>
+  </ul>
+  <aside class="notes"><p>On a large project this turns an hour's rebuild into minutes, and makes a change's blast radius visible before it ships. Sources: dbt documentation, node selection syntax and state.</p></aside>
+</section>
+
+<section class="slide" id="lab-3-2-brief" data-lo="LO4" data-label="Graded lab" data-minutes="2">
+  <div class="kicker">Lab 3.2, the graded lab</div>
+  <h2>The fact, the mart and the tests that keep them honest</h2>
+  <ul class="bullets">
+    <li>Staging and dimensions are given; the fact, the mart and their tests are yours.</li>
+    <li>Green in development before production.</li>
+    <li>The graded run is a variant your trainer hands out.</li>
+  </ul>
+  <aside class="notes"><p>Hand out the variant sheet from the trainer pack. dbt prints only failures in the notebook; the full log stays off to avoid file locks on Windows.</p></aside>
+</section>
+
+<section class="slide" id="check-dbt" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which test catches this?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4">
+    <p class="lead">A change to the stock-movement fact joins the zone table without the date condition. Every move id is still present once per zone version, and no column is NULL.</p>
+    <div class="opts">
+      <div class="opt" data-why="Every zone_sk the join returns exists in dim_zone, so this test passes">relationships from zone_sk to dim_zone</div>
+      <div class="opt" data-ok>unique on move_id</div>
+      <div class="opt" data-why="The join returns a zone for every row, so nothing is NULL">not_null on zone_sk</div>
+      <div class="opt" data-why="The units in the source are unchanged; only the fact's copy of them grows, and this test reads only the source">a test that staging quantities are positive</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Without the date condition a movement matches every version of its item's zone, so its id appears more than once.</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Answer: unique on the grain. A reconciliation of sums would catch it too.</p></aside>
 </section>
 
-<section class="slide lab" id="lab-3-3" data-auto="lab" data-lab="3.3">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+<section class="slide lab" id="lab-3-2" data-auto="lab" data-lab="3.2" data-minutes="45">
+  <aside class="notes"><p>Graded. The fact is the heavy step: watch for joins to dimensions without the date range, and for cost and margin left as floating point. Step 5: the state comparison needs production's manifest copied before the change. Anyone whose build does not go green by minute 30 continues with the reference models that the safety net copies; they keep the marks of the steps they finished.</p></aside>
 </section>
 
-<!-- Session 4 -->
+<!-- ======================= SESSION 3 ======================= -->
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1"></section>
 
-<section class="slide section" id="s4" data-auto="section" data-session="4"></section>
+<section class="slide" id="debrief-3-2" data-lo="LO4" data-label="Debrief 3.2" data-minutes="3">
+  <div class="kicker">Debrief of Lab 3.2</div>
+  <h2>10,915 lines, every test green, and one model rebuilt for one change</h2>
+  <div class="cols cols-3">
+    <div class="stat"><div class="big">10,915</div><div class="lbl">rows in the fact, one per order line</div></div>
+    <div class="stat"><div class="big">18,269,236.16</div><div class="lbl">margin, all statuses, dated cost</div></div>
+    <div class="stat"><div class="big">1</div><div class="lbl">model rebuilt by state:modified+</div></div>
+  </div>
+  <aside class="notes"><p>From the Lab 3.2 solution run. The fact's lineage reaches six source tables. Ask who found a failing test on their first build and what it was: usually the reconciliation, after a fan-out on the customer join.</p></aside>
+</section>
 
-<section class="slide" id="s4-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="why-contracts" data-lo="LO5" data-label="Why contracts" data-minutes="3">
+  <div class="kicker">An agreement between two teams</div>
+  <h2>A contract says what a table promises, so a change cannot break a reader by surprise</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-navy"><h4>The producer</h4><p class="small mb0">Builds the table. Wants to change it freely.</p></div>
+    <div class="card c-teal"><h4>The consumer</h4><p class="small mb0">Reads the table every month. Needs columns, types and meaning to stay put.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <p class="lead mt">Written in a standard format, the agreement can be checked by a machine in every build, before anything ships.</p>
+  <aside class="notes"><p>Here the producer is the data engineer and the consumer is the finance lead. The same applies between the procurement system and the pipeline: Day 2's drift policy was an informal contract.</p></aside>
 </section>
 
-<section class="slide" id="s4-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="odcs" data-lo="LO5" data-label="ODCS" data-minutes="4">
+  <div class="kicker">An open standard</div>
+  <h2>The Open Data Contract Standard writes the agreement as YAML</h2>
+  <pre class="code s" data-file="contracts/stock_on_hand_daily.odcs.yaml · a parallel example"><code class="language-yaml">apiVersion: v3.2.0
+kind: DataContract
+id: warehouse-stock-on-hand-daily
+version: 1.0.0
+status: active
+schema:
+  - name: stock_on_hand_daily
+    properties:
+      - {name: stock_date, logicalType: date, physicalType: DATE,
+         required: true, primaryKey: true, primaryKeyPosition: 1, classification: restricted}
+      - {name: item_code, logicalType: string, physicalType: VARCHAR,
+         required: true, primaryKey: true, primaryKeyPosition: 2, classification: restricted}
+      - {name: units, logicalType: integer, physicalType: INTEGER, required: true, classification: restricted}</code></pre>
+  <aside class="notes"><p>ODCS is maintained by the Bitol project under the LF AI &amp; Data Foundation, Apache 2.0. Version 3.2.0 is used here. logicalType is the meaning (string, date, number, integer, ...); physicalType is the engine's type. Sources: ODCS v3.2.0 on GitHub.</p></aside>
+</section>
+
+<section class="slide" id="schema-keys" data-lo="LO5" data-label="Schema and keys" data-minutes="3">
+  <div class="kicker">What each property promises</div>
+  <h2>Name, type, required, key: each line becomes a check</h2>
+  <table class="t small">
+    <tr><th>In the contract</th><th>Checked in the build as</th></tr>
+    <tr><td>name and physicalType</td><td>The column exists with that type</td></tr>
+    <tr><td>required: true</td><td>not_null</td></tr>
+    <tr><td>primaryKey on two properties</td><td>The pair is unique</td></tr>
+    <tr><td>classification</td><td>Copied into the documentation for readers and reviewers</td></tr>
+  </table>
+  <aside class="notes"><p>The compiler in the labs (labs/contract.py) is the course's own small tool; real projects use the standard's own tooling or a data-contract CLI. The mapping is the point, not the tool.</p></aside>
+</section>
+
+<section class="slide" id="quality-rules" data-lo="LO5" data-label="Quality rules" data-minutes="3">
+  <div class="kicker">Beyond the schema</div>
+  <h2>Quality rules: a metric or a query, and a comparison</h2>
+  <pre class="code s" data-file="the same contract, quality section"><code class="language-yaml">    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        query: SELECT count(*) FROM ${object} WHERE units &lt; 0
+        mustBe: 0</code></pre>
+  <aside class="notes"><p>Other comparisons: mustNotBe, mustBeGreaterOrEqualTo, mustBeLessThan, mustBeLessOrEqualTo, mustBeBetween. Library metrics include nullValues, missingValues, invalidValues, duplicateValues and rowCount. Severity levels, service levels and alerting are DEV-DAT-204.</p></aside>
+</section>
+
+<section class="slide" id="classification-in-contract" data-lo="LO5" data-label="Classification" data-minutes="2">
+  <div class="kicker">Day 2's register, carried forward</div>
+  <h2>Each property carries its classification</h2>
+  <p class="lead">The register said how a field must be handled; the contract puts that beside the field, where every reader of the table sees it. A property that names a person cannot slip into a served table without someone writing its classification down.</p>
+  <aside class="notes"><p>The capstone contract adds the customer dimension, where the pseudonymised key is personal data under the course's register.</p></aside>
+</section>
+
+<section class="slide" id="breaking-or-not" data-lo="LO5" data-label="Breaking changes" data-minutes="3">
+  <div class="kicker">Changes</div>
+  <h2>Adding is compatible; renaming, retyping and removing break readers</h2>
+  <table class="t small">
+    <tr><th>Change</th><th>Effect on a reader</th><th>Contract version</th></tr>
+    <tr><td>Add a column</td><td>None</td><td>Minor: 1.0.0 to 1.1.0</td></tr>
+    <tr><td>Rename a column</td><td>The old name is gone</td><td>Major: 2.0.0, both served for a while</td></tr>
+    <tr><td>Change a type</td><td>Comparisons and sums break</td><td>Major</td></tr>
+  </table>
+  <aside class="notes"><p>Versioning and deprecation policies are covered properly in DEV-DAT-204; here the rule of thumb is enough to read a failing build. Do not say what the producer's change in Lab 3.3 is.</p></aside>
+</section>
+
+<section class="slide" id="check-contract" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What should the build do?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5">
+    <p class="lead">The stock-on-hand contract promises <code>units</code> as INTEGER. A change makes it DECIMAL(12,3) to allow part-units, and adds a column <code>unit_of_measure</code>.</p>
+    <div class="opts">
+      <div class="opt" data-why="The added column is compatible; it is not why the build should stop">Fail, because a column was added</div>
+      <div class="opt" data-why="A type change breaks readers who compare or sum the column as an integer">Pass, because no column was removed</div>
+      <div class="opt" data-why="The contract exists to stop exactly this before it ships, not after">Pass, and tell the readers afterwards</div>
+      <div class="opt" data-ok>Fail on the type of units, and pass the added column</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> A changed type breaks the promise; an added column breaks nothing. The producer needs a new major version for the first.</div>
+  </div>
+  <aside class="notes"><p>Answer: fail on the type only.</p></aside>
+</section>
+
+<section class="slide lab" id="lab-3-3" data-auto="lab" data-lab="3.3" data-minutes="40">
+  <aside class="notes"><p>Graded. The physical types are printed in the first cell: participants copy them, they do not guess. In step 5 make sure they read which test failed and what it printed, not only that the build failed. Hand out the variant sheet.</p></aside>
+</section>
+
+<!-- ======================= SESSION 4 ======================= -->
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1"></section>
+
+<section class="slide" id="debrief-3-3" data-lo="LO5" data-label="Debrief 3.3" data-minutes="3">
+  <div class="kicker">Debrief of Lab 3.3</div>
+  <h2>The producer's change failed in the producer's own build</h2>
+  <table class="t small">
+    <tr><th>Promised</th><th>Built after the change</th></tr>
+    <tr><td>month VARCHAR</td><td>month DATE</td></tr>
+    <tr><td>net_revenue DECIMAL(38,2)</td><td>missing (renamed to revenue)</td></tr>
+  </table>
+  <p class="small mt">The added column of the compatible change passed the same contract.</p>
+  <aside class="notes"><p>From the Lab 3.3 solution run: the schema test failed with two rows, and the rules that read net_revenue stopped with errors. Ask for one participant's reply to the producer.</p></aside>
+</section>
+
+<section class="slide" id="agents-write-sql" data-lo="LO4" data-label="Agent-written SQL" data-minutes="3">
+  <div class="kicker">Agent-written transformations</div>
+  <h2>An agent writes plausible SQL fast; plausible is not the same as right</h2>
+  <ul class="bullets">
+    <li>It optimises for code that runs and tests that pass.</li>
+    <li>It does not know your grain, your history rules or what finance reads.</li>
+    <li>Its summary of its own change is a claim, not evidence.</li>
+  </ul>
+  <aside class="notes"><p>The capstone allows any AI tool and asks the participant to defend agent-written code. This session is the method for that.</p></aside>
+</section>
+
+<section class="slide" id="review-gates" data-lo="LO4" data-label="Review gates" data-minutes="4">
+  <div class="kicker">The review</div>
+  <h2>Four gates for any change, whoever wrote it</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-navy"><b>Read</b>Diff it against the model it replaces, join by join</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Test</b>Build with every existing test</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Reconcile</b>Against the reference: rows, keys, sums</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>Add a test</b>For what the others missed</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Reading comes first because it tells you which reconciliations to run. Each gate catches a different kind of defect; Lab 3.4 has one of each.</p></aside>
 </section>
 
-<section class="slide lab" id="lab-3-4" data-auto="lab" data-lab="3.4">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+<section class="slide" id="what-tests-miss" data-lo="LO4" data-label="What tests miss" data-minutes="3">
+  <div class="kicker">Blind spots</div>
+  <h2>Tests check what someone thought of; a defect lives where nobody did</h2>
+  <table class="t small">
+    <tr><th>Defect in a stock fact</th><th>Caught by</th></tr>
+    <tr><td>Zone join without a date</td><td>unique on move_id</td></tr>
+    <tr><td>Today's unit value for every movement</td><td>A reconciliation of value against the reference</td></tr>
+    <tr><td>Movement month taken from the correction date</td><td>Neither, until someone writes the test</td></tr>
+  </table>
+  <aside class="notes"><p>The examples are the stock-movement fact, not the lab's model. Ask which of the three they would have found by reading alone.</p></aside>
 </section>
 
-<section class="slide" id="wrap-up">
+<section class="slide" id="one-row-per-key" data-lo="LO4" data-label="Isolate" data-minutes="2">
+  <div class="kicker">Reconciling a broken model</div>
+  <h2>Remove the duplicates first, then compare the sums</h2>
+  <p class="lead">A fan-out inflates every sum and hides any second defect inside the same numbers. Compare on one row per key and each difference has one cause.</p>
+  <aside class="notes"><p>QUALIFY row_number() over (partition by key) = 1 is the shortest way in DuckDB.</p></aside>
+</section>
+
+<section class="slide" id="decide-record" data-lo="LO4" data-label="Decision" data-minutes="3">
+  <div class="kicker">The outcome</div>
+  <h2>Accept, fix or reject, with the evidence, and keep the new test</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Accept</h4><p class="small mb0">Every gate passed, and you can say why each change is right.</p></div>
+    <div class="card c-cyan"><h4>Fix</h4><p class="small mb0">Small defects: fix them, say what you changed, rerun the gates.</p></div>
+    <div class="card c-coral"><h4>Reject</h4><p class="small mb0">The change alters what a row means: send it back with the evidence.</p></div>
+  </div>
+  <aside class="notes"><p>Whatever the outcome, the test written in the fourth gate stays in the project; the defect cannot return unnoticed.</p></aside>
+</section>
+
+<section class="slide" id="check-review" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Is the agent's claim enough?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4">
+    <p class="lead">An agent rewrote the stock fact and reports: "all 14 tests pass; totals unchanged". You confirm both. The finance team reads the fact by week.</p>
+    <div class="opts">
+      <div class="opt" data-ok>Not yet: reconcile by week and read the diff for date logic</div>
+      <div class="opt" data-why="Passing tests only covers what the tests check; weekly figures are not among them">Accept: the tests and the totals are the evidence</div>
+      <div class="opt" data-why="Rejecting without evidence teaches nothing and may throw away a good change">Reject: agent-written code is not allowed in the fact</div>
+      <div class="opt" data-why="More tests of the same kind check the same things again">Ask the agent to write more tests and accept if they pass</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Totals can stay right while rows move between weeks; check at the level the reader uses.</div>
+  </div>
+  <aside class="notes"><p>Answer: reconcile at the reader's level. Do not connect it to the lab's defects aloud.</p></aside>
+</section>
+
+<section class="slide lab" id="lab-3-4" data-auto="lab" data-lab="3.4" data-minutes="25">
+  <aside class="notes"><p>Let them find the defects. If someone is stuck after step 3, ask: which column does finance group by, and where does the agent's model take it from? The stretch uses an assistant: the same gates apply to its fix.</p></aside>
+</section>
+
+<section class="slide" id="wrap-up" data-minutes="2">
   <div class="kicker">Day 3 · wrap-up</div>
   <h2>Three things to keep</h2>
   <div class="cols cols-3">
-    <div class="card c-teal"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-coral"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-purple"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
+    <div class="card c-teal"><h4>Grain first</h4><p class="small mb0">One sentence, one key, and a reconciliation after every join.</p></div>
+    <div class="card c-coral"><h4>Promises in the build</h4><p class="small mb0">Tests and a contract that fail before a reader is surprised.</p></div>
+    <div class="card c-purple"><h4>Review by evidence</h4><p class="small mb0">Read, test, reconcile, add a test: for agents and colleagues alike.</p></div>
   </div>
+  <aside class="notes"><p>Ask each participant what test they would add to their own Lab 3.2 project after today.</p></aside>
 </section>
 
-<section class="slide dark" id="next" data-label="Next">
+<section class="slide dark" id="next" data-label="Next" data-minutes="1">
   <div class="kicker">Next</div>
-  <h2>Day 4: REPLACE: the theme of this unit, in a few words</h2>
-  <p class="lead">REPLACE: what participants prepare before then; unfinished labs can be finished at home</p>
-  <aside class="notes">REPLACE: accounts, installs or reading participants need before the next unit</aside>
+  <h2>Day 4: Orchestration and table formats</h2>
+  <p class="lead">The pipeline as assets that recover by re-running, the mart as a Delta table read by a second engine, and one customer erased everywhere.</p>
+  <aside class="notes"><p>Guided self-study after Day 3 (60 minutes): finish Lab 3.4 and write the review decision; read the Delta Lake protocol's overview of the transaction log, linked on the course page. Lab 4.3 tomorrow is graded.</p></aside>
 </section>

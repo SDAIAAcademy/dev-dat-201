@@ -461,7 +461,7 @@
           "lab": {
             "id": "3.1",
             "title": "Declare the grain and catch a fan-out",
-            "summary": "Addition to the entry's lab lines: write the grain of the margin fact, join lines to supplier costs naively, catch the fan-out with a reconciliation, and fix it with the primary supplier's cost valid on the order date.",
+            "summary": "Addition to the entry's lab lines: the margin fact's grain, a naive cost join caught by a reconciliation, and the fix: the primary supplier's cost valid on the order date.",
             "minutes": 25,
             "steps": [
               {
@@ -500,7 +500,7 @@
           "lab": {
             "id": "3.2",
             "title": "Star schema as tested transformations",
-            "summary": "Entry lab, graded: write the fact and the monthly mart as dbt models over the supplied staging models and dimensions, add tests, build in development and production, generate documentation and read its lineage.",
+            "summary": "Entry lab, graded: the fact and the monthly mart as dbt models over the supplied staging and dimensions, with tests, built in development and production, and their lineage.",
             "minutes": 45,
             "steps": [
               {
