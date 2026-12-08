@@ -1,0 +1,14 @@
+# The warehouse file comes from the environment (mde.dbt sets DD201_DB), so no path is written here.
+mart:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DD201_DB') }}"
+      schema: dev
+      threads: 1
+    prod:
+      type: duckdb
+      path: "{{ env_var('DD201_DB') }}"
+      schema: prod
+      threads: 1

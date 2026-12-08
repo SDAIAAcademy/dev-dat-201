@@ -1,0 +1,17 @@
+version: 2
+
+sources:
+  - name: src
+    description: Staged sources loaded by the ingestion steps of Days 1 and 2 (labs/ref.py).
+    schema: src
+    tables:
+      - name: order_lines_versions
+        description: Every typed version of every order line from the weekly extracts, re-sent copies included; customer code replaced by a keyed pseudonym.
+      - name: items
+        description: Item master with the primary supplier of each item.
+      - name: cost_history
+        description: Type 2 history of supplier item costs, built from the procurement change feed.
+      - name: supplier_history
+        description: Type 2 history of supplier attributes, built from the supplier API.
+      - name: customer_history
+        description: Type 2 history of customer attributes, pseudonymised, without contact fields.

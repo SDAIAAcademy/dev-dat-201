@@ -34,3 +34,13 @@ __pycache__/
 .DS_Store
 Thumbs.db
 /*.log
+
+# What the labs generate when they run: synthetic data (prepare_data.py writes it in a second),
+# each lab's work folder (warehouses, dbt target, Delta tables, Dagster run storage)
+labs/data/
+labs/work/
+labs/mart/target/
+labs/mart/logs/
+labs/capstone/work/
+*.duckdb
+*.duckdb.wal
