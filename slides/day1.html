@@ -484,7 +484,7 @@ WINDOW w AS (PARTITION BY supplier_code ORDER BY invoiced_on);</code></pre>
     <p class="lead">Procurement asks one question many times a day: units received per item for one month. The stock movements are three years of daily CSV files.</p>
     <div class="opts">
       <div class="opt" data-why="Keeps parsing every byte of every file on every query">Keep the CSV files and add more memory</div>
-      <div class="opt" data-why="Creates thousands of tiny files and no query filters on the item alone">Parquet partitioned by movement id</div>
+      <div class="opt" data-why="Creates thousands of tiny files, and no query filters on the movement id">Parquet partitioned by movement id</div>
       <div class="opt" data-ok>Parquet partitioned by month</div>
       <div class="opt" data-why="Reads the right columns but still scans three years to find one month">One large Parquet file, unsorted</div>
     </div>

@@ -97,12 +97,14 @@ def _canon(v):
     return str(v)
 
 
-_LETTERS = str.maketrans("0123456789", "ghijklmnop")
+_LETTERS = str.maketrans("0123456789abcdef", "bcdfghjlmnpqrstv")
 
 
 def digest(value) -> str:
     text = json.dumps(_canon(value), sort_keys=True, ensure_ascii=True, separators=(",", ":"))
-    # letters only (0-9 written as g-p), so no digest looks like a phone, an ID or a card number
+    # each hex digit written as a consonant (no vowels, no k or x): no digest looks like a phone,
+    # an ID or a card number, or spells a word. The prefix is public, not a secret: a check with a
+    # small answer space can be found by trying every value, so checks.json holds lab answers only.
     return hashlib.sha256(("dd201|" + text).encode()).hexdigest()[:24].translate(_LETTERS)
 
 

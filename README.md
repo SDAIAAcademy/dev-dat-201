@@ -208,7 +208,10 @@ Where the entry is silent, the course decides; these are its own rules, not the 
 - A record first seen in a load is valid from 2000-01-01 in its type 2 history, so that facts
   dated before the first load still join.
 - A late line is one whose first version is recorded more than seven days after its order date.
-- The checks compare salted digests and print only PASS or "not yet", never a value.
+- The checks compare digests and print only PASS or "not yet", never a value. The digests are not
+  secret: their prefix is public, so a check with a small answer space can be found by trying every
+  value. They hold practice and lab answers only, whose solutions are public anyway; nothing of the
+  capstone or the supervised check is in them.
 
 <!-- academy:tools -->
 ## Tools

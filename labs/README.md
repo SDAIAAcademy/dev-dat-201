@@ -40,6 +40,16 @@ On Windows, long paths can break the install or the dbt and Delta folders. Two e
 | `UV_PROJECT_ENVIRONMENT` | The virtual environment uv creates (set it before `uv sync`) |
 | `DD201_WORK` | The labs' work files: databases, Parquet, the Delta table, run storage |
 
+In Windows PowerShell, from `labs/`, in the same window that then starts Jupyter:
+
+```powershell
+New-Item -ItemType Directory -Force C:\dd201 | Out-Null
+$env:UV_PROJECT_ENVIRONMENT = "C:\dd201\venv"
+$env:DD201_WORK = "C:\dd201\work"
+uv sync
+uv run jupyter lab
+```
+
 Other variables the labs read: `DD201_QUICK=1` runs Lab 2.3 at smaller sizes, for a slow machine.
 
 ## What is in this folder
@@ -48,7 +58,7 @@ Other variables the labs read: `DD201_QUICK=1` runs Lab 2.3 at smaller sizes, fo
 |---|---|
 | `D*_*.ipynb` | The participant notebooks: exercises raise `NotImplementedError` until you write them; a safety net lets the rest of the notebook run |
 | `solutions/` | The same notebooks with the reference code. Lab solutions are public |
-| `checks.json` | Salted digests of the practice answers. A check prints `PASS key` or `not yet: key differs`, never the expected value |
+| `checks.json` | Digests of the lab answers. A check prints `PASS key` or `not yet: key differs`, never the expected value. The digests are not secret (a small answer space can be found by trying every value); the solutions are public anyway |
 | `prepare_data.py` | Generates the case data with a fixed seed |
 | `mde.py` | Helpers shared by the labs: paths, checks, the local supplier API, dbt runner, pseudonyms |
 | `ref.py` | The reference pipeline the later labs start from, so a lab never depends on finishing the one before |
