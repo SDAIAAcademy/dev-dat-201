@@ -60,7 +60,7 @@ The notebooks are generated from the percent-format sources in `labs/_src/` by `
 
 ## Graded labs
 
-Labs 1.3, 2.2, 3.2, 3.3 and 4.3 are the catalog entry's labs and carry the graded-lab weight. The published notebooks are the practice: the graded run is a variant handed out by the trainer at the lab, with different figures or a different shape, so the public solutions cannot be copied to earn the marks. The variants are not in this repository.
+Labs 1.3, 2.2, 3.2, 3.3 and 4.3 are the catalog entry's labs and carry the graded-lab weight. The published notebooks, solutions included, are the same notebooks that are graded: no variant sheet is written yet, so a participant could copy a public solution. Until variants exist, the trainer marks each graded run in class and asks the participant to explain one step of their own code; the course's authenticity rests on the supervised check, the capstone re-run and the live repair (see the course README).
 
 ## Timings
 

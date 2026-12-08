@@ -98,7 +98,7 @@
           "lab": {
             "id": "1.1",
             "title": "Place the workloads, then read the extracts in place",
-            "summary": "Addition to the entry's lab lines, AI-off: place eight of the trading company's workloads on four platform shapes, then count and inspect the raw weekly extracts with DuckDB without loading them.",
+            "summary": "Addition to the entry's lab lines, AI-tutor: place eight of the trading company's workloads on four platform shapes, then count and inspect the raw weekly extracts with DuckDB without loading them.",
             "minutes": 30,
             "steps": [
               {
@@ -137,7 +137,7 @@
           "lab": {
             "id": "1.2",
             "title": "Build the three zones and quarantine bad rows",
-            "summary": "Addition to the entry's lab lines, AI-off: keep the extracts untouched as the raw zone, build a typed cleaned zone that sends rows that fail to quarantine with a reason, and serve one daily revenue table from it.",
+            "summary": "Addition to the entry's lab lines, AI-tutor: keep the extracts untouched as the raw zone, build a typed cleaned zone that sends rows that fail to quarantine with a reason, and serve one daily revenue table from it.",
             "minutes": 30,
             "steps": [
               {

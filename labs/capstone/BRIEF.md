@@ -25,11 +25,16 @@ first quarter; read every file before you design anything.
 - An order line counts in its latest version (by `changed_at`) and only when its status is completed.
 - Net revenue of a line: `quantity × price × (100 − discount) / 100`, rounded half up to the cent.
 - A return reduces the line's quantity, and so its revenue and cost, in the month of the **order**.
+  A line returned in full still counts as a line, with zero revenue and zero cost.
 - Cost: the unit cost of the item's **primary supplier valid on the order date**, from the latest
   cost snapshot effective on or before that date. A pair missing from a snapshot has no cost from
   that date until it reappears; a line without a cost is reported, never given one.
 - A row that fails the type rules (dates are ISO `YYYY-MM-DD`; a price is a number) goes to
   quarantine with a reason; it is not repaired.
+- `margin` is net revenue minus cost; `margin_pct` is margin as a percentage of net revenue, rounded
+  half up to two decimals.
+- Erasing a customer removes the customer, not the sales: their order lines stay in the figures,
+  linked to no customer.
 - The served layer holds no contact data and no customer code: customers appear by keyed
   pseudonym only, with the key outside the repository.
 

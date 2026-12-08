@@ -6,7 +6,7 @@
 # # Lab 1.2 · Build the three zones and quarantine bad rows
 #
 # Day 1 · Session 2 (Raw, cleaned and served zones) · 30 min · an addition to the entry's lab
-# lines · **AI-off**.
+# lines · **AI-tutor**: an assistant may explain; it does not write your code.
 #
 # Raw stays exactly as delivered. Cleaned is typed and checked, and every row that fails a type
 # or a rule goes to quarantine with its reason, never silently away. Served is what a person

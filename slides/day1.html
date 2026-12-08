@@ -20,11 +20,11 @@
   <div class="kicker">How this course uses AI</div>
   <h2>AI off for the first SQL and the supervised check, a tutor in the other labs, anything in the capstone</h2>
   <div class="cols cols-3 gap-s">
-    <div class="card c-navy"><h4>AI off</h4><p class="small mb0">The supervised check and the first SQL lab. Here Labs 1.1 to 1.3 are all AI-off, so your first SQL is your own.</p></div>
-    <div class="card c-teal"><h4>AI tutor</h4><p class="small mb0">From Lab 1.4 on, an assistant may explain an error or an idea. It does not write your solution.</p></div>
+    <div class="card c-navy"><h4>AI off</h4><p class="small mb0">The supervised check and the first SQL lab, Lab 1.3: your first graded SQL is your own.</p></div>
+    <div class="card c-teal"><h4>AI tutor</h4><p class="small mb0">In every other lab an assistant may explain an error or an idea. It does not write your solution.</p></div>
     <div class="card c-coral"><h4>AI full</h4><p class="small mb0">In the capstone any tool is allowed. You review and defend any agent-written code.</p></div>
   </div>
-  <aside class="notes"><p>The policy is the catalog entry's. Making Labs 1.1 and 1.2 AI-off too is this course's own choice: they come before Lab 1.3 and also contain SQL, so the first SQL lab stays AI-off in practice.</p></aside>
+  <aside class="notes"><p>The policy is the catalog entry's, as written: AI-off for the supervised check and the first SQL lab (Lab 1.3), AI-tutor in the other labs, AI-full in the capstone.</p></aside>
 </section>
 
 <section class="slide" id="the-trading-company" data-label="Case study" data-minutes="2">
@@ -158,7 +158,7 @@ con.sql("""
 </section>
 
 <section class="slide lab" id="lab-1-1" data-auto="lab" data-lab="1.1" data-minutes="30">
-  <aside class="notes"><p>AI-off. Walk the room during the placement: the debate between warehouse and lakehouse for workload 4 is the useful one; the answer turns on several engines and versions. In step 3 the common error is a path: mde.raw_glob() gives the pattern. Expect someone to notice that one file has an extra column; ask them to hold it for Day 2.</p></aside>
+  <aside class="notes"><p>AI-tutor. Walk the room during the placement: the debate between warehouse and lakehouse for workload 4 is the useful one; the answer turns on several engines and versions. In step 3 the common error is a path: mde.raw_glob() gives the pattern. Expect someone to notice that one file has an extra column; ask them to hold it for Day 2.</p></aside>
 </section>
 
 <!-- ======================= SESSION 2 ======================= -->
@@ -260,7 +260,7 @@ CREATE SCHEMA served;   -- what finance reads</code></pre>
 </section>
 
 <section class="slide lab" id="lab-1-2" data-auto="lab" data-lab="1.2" data-minutes="30">
-  <aside class="notes"><p>AI-off. In step 2 the trap is counting NULLs that were empty text as failures: compare with the text column. The quarantine holds very few rows; that is realistic. In step 4 make sure everyone reads the trace table and sees the file whose name ends in _r2. Do not explain it yet: Session 3 starts there.</p></aside>
+  <aside class="notes"><p>AI-tutor. In step 2 the trap is counting NULLs that were empty text as failures: compare with the text column. The quarantine holds very few rows; that is realistic. In step 4 make sure everyone reads the trace table and sees the file whose name ends in _r2. Do not explain it yet: Session 3 starts there.</p></aside>
 </section>
 
 <!-- ======================= SESSION 3 ======================= -->
@@ -360,11 +360,11 @@ WINDOW w AS (PARTITION BY supplier_code ORDER BY invoiced_on);</code></pre>
   <div class="kicker">Lab 1.3, the graded lab</div>
   <h2>Ten figures in one notebook, without AI</h2>
   <ul class="bullets">
-    <li>Practice on the published notebook; the graded run is a variant your trainer hands out.</li>
+    <li>Graded: your trainer marks the run and asks you to explain one step.</li>
     <li>Checks say PASS or "not yet"; they never show the expected value.</li>
     <li>Write each figure's SQL so that someone else can rerun it.</li>
   </ul>
-  <aside class="notes"><p>Hand out the graded variant from the trainer pack at the start of the lab (it is not in the repository). Collect the notebook at the end. Documentation pages are allowed; assistants and generated SQL are not.</p></aside>
+  <aside class="notes"><p>Graded: mark the run in class and ask each participant to explain one step of their own code. No variant sheet is written yet (see the README, Assessment). Collect the notebook at the end. Documentation pages are allowed; assistants and generated SQL are not.</p></aside>
 </section>
 
 <section class="slide" id="check-windows" data-lo="LO2" data-minutes="3">
@@ -384,7 +384,7 @@ WINDOW w AS (PARTITION BY supplier_code ORDER BY invoiced_on);</code></pre>
 </section>
 
 <section class="slide lab" id="lab-1-3" data-auto="lab" data-lab="1.3" data-minutes="45">
-  <aside class="notes"><p>Graded and AI-off. Hand out the variant sheet from the trainer pack. Watch for: DISTINCT in place of ROW_NUMBER; a late-record count based on extract dates instead of updated_at; revenue computed with a division that turns decimals into floating point (the notebook uses multiplication by 0.01). Anyone stuck at step 2 continues from the reference table the safety net loads; they lose the marks for that step only.</p></aside>
+  <aside class="notes"><p>Graded and AI-off. Watch for: DISTINCT in place of ROW_NUMBER; a late-record count based on extract dates instead of updated_at; revenue computed with a division that turns decimals into floating point (the notebook uses multiplication by 0.01). Anyone stuck at step 2 continues from the reference table the safety net loads; they lose the marks for that step only.</p></aside>
 </section>
 
 <!-- ======================= SESSION 4 ======================= -->

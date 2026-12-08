@@ -125,7 +125,7 @@
       "options": [
         "Nothing: QUALIFY keeps one row per invoice, and that row is the latest version",
         "It keeps duplicates, because row_number gives rows with equal updated_at the same number",
-        "It fails, because QUALIFY cannot be used without a GROUP BY",
+        "Nothing, as long as the extract files are loaded in delivery order",
         "Multi-line invoices keep only their last-changed line, so totals are too low"
       ],
       "correct": [
@@ -135,7 +135,7 @@
       "misconceptions": [
         "Confuses the invoice's key with the key of the invoice line",
         "Confuses row_number, which numbers every row, with rank",
-        "QUALIFY filters on window results and needs no GROUP BY",
+        "Thinks load order decides, when the window's ORDER BY does",
         ""
       ],
       "lo": [
@@ -211,7 +211,7 @@
       "prompt": "Delivery confirmations are stored as Parquet partitioned by delivery_month. A dashboard query filters on driver_code = 'DR-0417' AND delivery_date >= current_date - 30, and the engine reads every file. Which change makes it read the least data?",
       "options": [
         "Repartition by driver_code, one folder for each of the 400 drivers",
-        "Convert the files to CSV, which is faster to scan",
+        "Add LIMIT 1000, so that the engine stops reading early",
         "Also filter on delivery_month, so that the engine skips whole months",
         "Give the engine more memory so that the same full scan finishes faster"
       ],
@@ -221,7 +221,7 @@
       "explanation": "Pruning needs a predicate on the partition column; a filter on delivery_date alone does not tell the engine which month folders it may skip.",
       "misconceptions": [
         "Makes many small partitions, and each driver's folder still holds every month",
-        "CSV carries no column statistics and must always be read in full",
+        "A limit applies after the filter, so the engine still scans for matching rows",
         "",
         "Treats a reading problem as a memory problem"
       ],
@@ -328,7 +328,7 @@
       "options": [
         "Start again from page 1, so that staging is complete in one pass",
         "Wait as the response asks, retry page 7 with the same cursor, then go on",
-        "Skip page 7 and carry on with page 8 so that the load finishes on time",
+        "Skip page 7 and carry on with page 8, so that the load still finishes on time",
         "Treat the 429 as the end of the list and record the load as complete"
       ],
       "correct": [
@@ -386,7 +386,7 @@
       "options": [
         "unique and not_null on stop_id, and total distance reconciled to staging",
         "not_null on every column, so that no stop can have a missing value",
-        "accepted_values on status only, since the grain is in the model's name",
+        "accepted_values on status only, since the grain is already in the model's name",
         "A row-count test that fails when today's count is below yesterday's"
       ],
       "correct": [
@@ -502,7 +502,7 @@
       "options": [
         "Breaking: version 2.0.0, and the build fails until consumers agree",
         "Compatible: version 1.1.0, because the change adds a column",
-        "No version change, because both columns still hold the same data",
+        "No version change, because both columns still hold exactly the same data",
         "A patch, version 1.0.1, because a rename only changes the label"
       ],
       "correct": [
@@ -645,8 +645,8 @@
       "type": "single",
       "prompt": "The pipeline writes the mart as a Delta table. A second engine reads the folder with read_parquet('mart/**/*.parquet') and counts more rows than the warehouse. Why?",
       "options": [
-        "The second engine rounds decimals differently, so some rows are split",
-        "Parquet compresses rows, and the second engine counts some of them twice",
+        "The second engine rounds decimals differently, so some rows are split in two",
+        "The second engine also counts the JSON files of _delta_log as rows",
         "The folder still holds files that later commits removed from the table",
         "The second engine reads only the latest partition of the table"
       ],
@@ -656,7 +656,7 @@
       "explanation": "A Delta table is the set of files its log says are live; reading every Parquet file in the folder also reads files that were replaced or deleted but not yet vacuumed.",
       "misconceptions": [
         "Rounding changes values, not row counts",
-        "Compression is invisible to a reader",
+        "read_parquet reads only Parquet files; the log is never counted as data",
         "",
         "That would give fewer rows, not more"
       ],

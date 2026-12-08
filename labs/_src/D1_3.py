@@ -10,8 +10,8 @@
 #
 # The finance lead wants ten figures she can trust. You start from the typed extracts (every
 # version of every line, the re-sent copy included), keep the latest version of each line, find
-# the late records and the changed statuses, and reproduce ten reference figures. The graded
-# version of this lab is a variant your trainer hands out: this notebook is the practice.
+# the late records and the changed statuses, and reproduce ten reference figures. This is a
+# graded lab: your trainer marks your run and asks you to explain one step of your own code.
 #
 # **Tasks**
 # - [ ] 1 · Count raw lines and re-sent copies (6 min)

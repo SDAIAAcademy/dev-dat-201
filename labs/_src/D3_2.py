@@ -12,7 +12,7 @@
 # declared in Lab 3.1 and the monthly mart for the finance lead as dbt models, add the tests that
 # would catch a lost or doubled line, build against development and then production, rebuild only
 # what changed, and read the lineage dbt generates. dbt runs inside this notebook.
-# The graded version of this lab is a variant your trainer hands out: this notebook is the practice.
+# This is a graded lab: your trainer marks your run and asks you to explain one step of your own code.
 #
 # **Tasks**
 # - [ ] 1 · Read the staging models and the dimensions (5 min)

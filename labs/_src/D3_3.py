@@ -12,7 +12,7 @@
 # agreement as a contract in the Open Data Contract Standard (ODCS, v3.2.0), compile it into tests
 # that run in every dbt build, and then apply a change the producer has proposed, to watch the
 # build refuse it. The compiler is `labs/contract.py`, this course's own small tool.
-# The graded version of this lab is a variant your trainer hands out: this notebook is the practice.
+# This is a graded lab: your trainer marks your run and asks you to explain one step of your own code.
 #
 # **Tasks**
 # - [ ] 1 · Read the finance lead's requirements (4 min)

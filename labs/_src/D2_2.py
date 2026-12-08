@@ -12,7 +12,7 @@
 # a time, with a cursor to the next page. The cost database publishes a change feed: every insert,
 # update and delete of a supplier's item cost, numbered by a log sequence number (`lsn`). You load
 # both incrementally into type 2 history, then run every load again and prove nothing changed.
-# The graded version of this lab is a variant your trainer hands out: this notebook is the practice.
+# This is a graded lab: your trainer marks your run and asks you to explain one step of your own code.
 #
 # **Tasks**
 # - [ ] 1 · Page through the API and store the watermark (9 min)
