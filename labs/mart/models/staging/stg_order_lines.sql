@@ -9,7 +9,7 @@ select
     order_id || '-' || line_no                                    as order_line_id,
     order_id, line_no, order_date, branch_code, customer_key, item_code, status,
     qty, unit_price, discount_pct,
-    cast(round(qty * unit_price * (100 - discount_pct) / 100, 2) as decimal(18, 2)) as net_revenue,
+    cast(round(qty * unit_price * (100 - discount_pct) * 0.01, 2) as decimal(18, 2)) as net_revenue,
     updated_at
 from ranked
 where rn = 1

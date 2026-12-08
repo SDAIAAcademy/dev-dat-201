@@ -77,13 +77,16 @@ def _ref_fingerprint(con, relation):
     return mde.one(con, f"SELECT count(*), sum(margin), md5(string_agg(order_line_id || '|' || CAST(margin AS VARCHAR), ',' ORDER BY order_line_id)) FROM {relation}")
 
 con = mde.connect(W / "warehouse.duckdb")
+done_fp = True
 try:
     clean = fingerprint(con, "prod.fct_order_line")
 except NotImplementedError:
+    done_fp = False
     fingerprint = _ref_fingerprint
     clean = fingerprint(con, "prod.fct_order_line")
 con.close()
-mde.check("lab43_clean_fingerprint", clean)
+if done_fp:
+    mde.check("lab43_clean_fingerprint", clean)
 print("clean run: rows", clean[0], "| total margin", clean[1])
 
 # %% [markdown]
@@ -175,9 +178,11 @@ def _ref_files(table, v):
     return sorted(live)
 
 latest = DeltaTable(str(LAKE)).version()
+done_replay = True
 try:
     files = files_at_version(LAKE, latest)
 except NotImplementedError:
+    done_replay = False
     files_at_version = _ref_files
     files = files_at_version(LAKE, latest)
 expected = sorted(Path(u).resolve().relative_to(LAKE.resolve()).as_posix() for u in DeltaTable(str(LAKE)).file_uris())
@@ -194,7 +199,8 @@ duck = mde.connect()
 snapshot_view(duck, latest)
 second = fingerprint(duck, "snap")
 print("second engine equals the warehouse:", second == clean)
-mde.check("lab43_snapshot_fingerprint", second)
+if done_fp and done_replay:
+    mde.check("lab43_snapshot_fingerprint", second)
 
 # %% [markdown]
 # Time travel is the same replay at an earlier version. Read the version written by the failed

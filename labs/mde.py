@@ -26,6 +26,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+for _stream in (__import__("sys").stdout, __import__("sys").stderr):
+    try:  # tables print box-drawing characters; a Windows console may default to another code page
+        _stream.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
 LABS = Path(__file__).resolve().parent
 DATA = LABS / "data"
 RAW = DATA / "raw"
@@ -86,9 +92,13 @@ def _canon(v):
     return str(v)
 
 
+_LETTERS = str.maketrans("0123456789", "ghijklmnop")
+
+
 def digest(value) -> str:
     text = json.dumps(_canon(value), sort_keys=True, ensure_ascii=True, separators=(",", ":"))
-    return hashlib.sha256(("dd201|" + text).encode()).hexdigest()[:24]
+    # letters only (0-9 written as g-p), so no digest looks like a phone, an ID or a card number
+    return hashlib.sha256(("dd201|" + text).encode()).hexdigest()[:24].translate(_LETTERS)
 
 
 def check(key: str, value) -> bool:
