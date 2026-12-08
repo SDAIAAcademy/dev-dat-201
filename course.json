@@ -909,5 +909,78 @@
     "sessions_per_day": 4,
     "session_lab": true,
     "lab_minutes": null
-  }
+  },
+  "sources": [
+    {
+      "group": "Engines and files",
+      "items": [
+        {
+          "title": "DuckDB documentation",
+          "url": "https://duckdb.org/docs/stable/"
+        },
+        {
+          "title": "DuckDB: the QUALIFY clause",
+          "url": "https://duckdb.org/docs/stable/sql/query_syntax/qualify"
+        },
+        {
+          "title": "Polars user guide",
+          "url": "https://docs.pola.rs/"
+        },
+        {
+          "title": "Apache Parquet documentation",
+          "url": "https://parquet.apache.org/docs/"
+        }
+      ]
+    },
+    {
+      "group": "Modelling, transformation and contracts",
+      "items": [
+        {
+          "title": "Kimball Group: type 2, add new row",
+          "url": "https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-2/"
+        },
+        {
+          "title": "dbt: data tests",
+          "url": "https://docs.getdbt.com/docs/build/data-tests"
+        },
+        {
+          "title": "dbt: node selection syntax, state selection included",
+          "url": "https://docs.getdbt.com/reference/node-selection/syntax"
+        },
+        {
+          "title": "Open Data Contract Standard (ODCS), repository",
+          "url": "https://github.com/bitol-io/open-data-contract-standard"
+        },
+        {
+          "title": "Open Data Contract Standard (ODCS), documentation",
+          "url": "https://bitol-io.github.io/open-data-contract-standard/latest/"
+        }
+      ]
+    },
+    {
+      "group": "Orchestration and table formats",
+      "items": [
+        {
+          "title": "Dagster: assets",
+          "url": "https://docs.dagster.io/guides/build/assets"
+        },
+        {
+          "title": "Dagster: partitions and backfills",
+          "url": "https://docs.dagster.io/guides/build/partitions-and-backfills"
+        },
+        {
+          "title": "Dagster: retries",
+          "url": "https://docs.dagster.io/guides/build/ops/op-retries"
+        },
+        {
+          "title": "Delta Lake transaction log protocol",
+          "url": "https://github.com/delta-io/delta/blob/master/PROTOCOL.md"
+        },
+        {
+          "title": "delta-rs, the Python and Rust library for Delta tables",
+          "url": "https://delta-io.github.io/delta-rs/"
+        }
+      ]
+    }
+  ]
 }
